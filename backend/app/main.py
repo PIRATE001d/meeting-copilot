@@ -1,0 +1,33 @@
+import logging
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import auth, workspaces
+from app.core.config import get_settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+
+def create_app() -> FastAPI:
+    s = get_settings()
+    app = FastAPI(title="Meeting Copilot API", version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[s.frontend_origin],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    api = "/api/v1"
+    app.include_router(auth.router, prefix=api)
+    app.include_router(workspaces.router, prefix=api)
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    return app
+
+
+app = create_app()
