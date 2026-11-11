@@ -1,0 +1,54 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Page } from '@/app/layout'
+import { Button, Card, Field, Input, NativeSelect } from '@/components/ui/core'
+import { TIMEZONES } from '@/features/auth/pages'
+import { api } from '@/lib/api'
+import { onError, useWorkspaces, useWs } from '@/lib/queries'
+import { useApp } from '@/lib/store'
+import { toast } from 'sonner'
+
+export function SettingsPage() {
+  const ws = useWs()
+  const current = useWorkspaces().data?.find((w) => w.id === ws)
+  const { theme, setTheme } = useApp()
+  const qc = useQueryClient()
+  const [name, setName] = useState(current?.name ?? '')
+  const [tz, setTz] = useState(current?.timezone ?? 'UTC')
+  const isAdmin = current?.role === 'owner' || current?.role === 'admin'
+  const save = useMutation({
+    mutationFn: () => api(`/workspaces/${ws}`, { method: 'PATCH', json: { name, timezone: tz } }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['workspaces'] }); toast.success('Workspace saved') },
+    onError,
+  })
+  return (
+    <Page title="Settings">
+      <div className="max-w-xl space-y-4">
+        <Card className="space-y-4 p-5">
+          <h2 className="font-semibold">Workspace</h2>
+          <Field label="Name"><Input value={name} disabled={!isAdmin} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Default timezone" hint="New meetings use this timezone to resolve spoken deadlines.">
+            <NativeSelect value={tz} disabled={!isAdmin} onChange={(e) => setTz(e.target.value)}>{TIMEZONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
+          </Field>
+          {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save</Button>}
+        </Card>
+        <Card className="space-y-4 p-5">
+          <h2 className="font-semibold">Appearance</h2>
+          <Field label="Theme">
+            <NativeSelect value={theme} onChange={(e) => setTheme(e.target.value as typeof theme)}>
+              <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+            </NativeSelect>
+          </Field>
+        </Card>
+        <Card className="p-5 text-sm">
+          <h2 className="mb-1 font-semibold">AI & privacy</h2>
+          <p className="text-muted-foreground">
+            Audio is transcribed locally with Whisper on your server. Only transcript text is sent to the configured
+            OpenRouter model for analysis. Recording is always started and stopped by you, never silently.
+            AI-extracted items stay drafts until someone approves them.
+          </p>
+        </Card>
+      </div>
+    </Page>
+  )
+}

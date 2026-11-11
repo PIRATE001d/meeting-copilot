@@ -1,7 +1,11 @@
 import uuid
 from typing import Literal
 
+import email_validator
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+# Self-hosted teams often use internal domains (.local, .test, .internal); don't reject them.
+email_validator.SPECIAL_USE_DOMAIN_NAMES = []
 
 Role = Literal["owner", "admin", "member", "viewer"]
 
