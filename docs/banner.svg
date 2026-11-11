@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0d14"/>
+      <stop offset="1" stop-color="#151a2e"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.78" cy="0.35" r="0.55">
+      <stop offset="0" stop-color="#6d5dfc" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#6d5dfc" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="0.1" cy="1" r="0.5">
+      <stop offset="0" stop-color="#22c55e" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#22c55e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b7dff"/>
+      <stop offset="1" stop-color="#5b4ae6"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b7dff" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#8b7dff" stop-opacity="0.9"/>
+      <stop offset="0.75" stop-color="#4ade80" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#4ade80" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#glow)"/>
+  <rect width="1280" height="400" fill="url(#glow2)"/>
+  <g stroke="#ffffff" stroke-opacity="0.035">
+    <path d="M0 80H1280M0 160H1280M0 240H1280M0 320H1280"/>
+    <path d="M160 0V400M320 0V400M480 0V400M640 0V400M800 0V400M960 0V400M1120 0V400"/>
+  </g>
+
+  <!-- left: brand -->
+  <g transform="translate(80 92)">
+    <rect width="64" height="64" rx="16" fill="url(#logo)"/>
+    <g stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <path d="M18 38v-12M27.3 44V20M36.7 44V20M46 38v-12"/>
+    </g>
+    <text x="84" y="44" font-size="34" font-weight="700" fill="#f4f5fb" letter-spacing="-0.5">Meeting Copilot</text>
+  </g>
+  <text x="80" y="218" font-size="46" font-weight="800" fill="#ffffff" letter-spacing="-1.2">Talk. We take the notes.</text>
+  <text x="80" y="262" font-size="20" fill="#a6abc4">Turns Google Meet calls and in-room meetings into</text>
+  <text x="80" y="290" font-size="20" fill="#a6abc4">decisions, requirements and tasks — with proof.</text>
+
+  <!-- waveform -->
+  <g transform="translate(80 322)" stroke="url(#wave)" stroke-width="4" stroke-linecap="round">
+    <path d="M0 14v4M12 8v16M24 12v8M36 4v24M48 10v12M60 0v32M72 8v16M84 12v8M96 6v20M108 2v28M120 10v12M132 6v20M144 12v8M156 4v24M168 9v14M180 1v30M192 8v16M204 12v8M216 5v22M228 10v12M240 13v6M252 7v18M264 11v10M276 14v4"/>
+  </g>
+
+  <!-- right: floating extracted items -->
+  <g filter="url(#shadow)">
+    <!-- transcript bubble -->
+    <g transform="translate(724 58)">
+      <rect width="420" height="74" rx="14" fill="#1b2034" stroke="#2d3350"/>
+      <text x="20" y="30" font-size="13" fill="#8b7dff" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">00:34 · Ahmed</text>
+      <text x="20" y="54" font-size="17" fill="#e8eaf5">“Youssef should finish Stripe by Friday.”</text>
+    </g>
+    <!-- task card -->
+    <g transform="translate(784 156)">
+      <rect width="400" height="104" rx="14" fill="#1b2034" stroke="#6d5dfc" stroke-opacity="0.7"/>
+      <rect x="20" y="18" width="62" height="22" rx="11" fill="#6d5dfc" fill-opacity="0.18"/>
+      <text x="51" y="33" font-size="12" font-weight="600" fill="#a99eff" text-anchor="middle">TASK</text>
+      <text x="96" y="34" font-size="17" font-weight="600" fill="#f4f5fb">Finish the Stripe integration</text>
+      <circle cx="34" cy="74" r="13" fill="#d9534f"/>
+      <text x="34" y="79" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">Y</text>
+      <text x="56" y="79" font-size="14" fill="#c7cbe0">Youssef</text>
+      <rect x="128" y="62" width="72" height="24" rx="12" fill="#2a3050"/>
+      <text x="164" y="79" font-size="13" fill="#c7cbe0" text-anchor="middle">Nov 13</text>
+      <rect x="210" y="62" width="56" height="24" rx="12" fill="#f59e0b" fill-opacity="0.18"/>
+      <text x="238" y="79" font-size="13" fill="#fbbf24" text-anchor="middle">High</text>
+      <text x="380" y="79" font-size="13" fill="#4ade80" text-anchor="end">✓ verified</text>
+    </g>
+    <!-- decision card -->
+    <g transform="translate(704 284)">
+      <rect width="380" height="66" rx="14" fill="#1b2034" stroke="#2d3350"/>
+      <rect x="20" y="22" width="88" height="22" rx="11" fill="#22c55e" fill-opacity="0.16"/>
+      <text x="64" y="37" font-size="12" font-weight="600" fill="#4ade80" text-anchor="middle">DECISION</text>
+      <text x="122" y="38" font-size="16" font-weight="600" fill="#f4f5fb">Google login in next release</text>
+    </g>
+  </g>
+  <!-- connector -->
+  <path d="M934 132 C 934 146, 960 146, 984 156" fill="none" stroke="#6d5dfc" stroke-width="2" stroke-dasharray="4 5" stroke-opacity="0.8"/>
+</svg>

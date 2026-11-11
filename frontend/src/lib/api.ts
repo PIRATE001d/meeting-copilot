@@ -32,7 +32,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
   const r = await fetch(`/api/v1${path}`, {
     ...rest, headers, credentials: 'include', body: json !== undefined ? JSON.stringify(json) : rest.body,
   })
-  if (r.status === 401 && retry && !path.startsWith('/auth/')) {
+  if (r.status === 401 && retry && !/^\/auth\/(login|register|refresh|logout)/.test(path)) {
     if (await refresh()) return api<T>(path, init, false)
   }
   if (!r.ok) throw new ApiError(r.status, await parseError(r))
