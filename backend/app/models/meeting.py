@@ -104,4 +104,4 @@ class TranscriptSegment(Base):
 
     @property
     def ref(self) -> str:
-        return f"S{self.idx:04d}"
+        return f"S{self.idx + 1:04d}"

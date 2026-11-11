@@ -1,0 +1,34 @@
+"""Thin wrapper around arq so the API can enqueue jobs (and tests can swap in a fake)."""
+
+from collections.abc import Awaitable, Callable
+
+from arq import create_pool
+from arq.connections import ArqRedis, RedisSettings
+
+from app.core.config import get_settings
+
+_pool: ArqRedis | None = None
+Enqueue = Callable[..., Awaitable[None]]
+
+
+def redis_settings() -> RedisSettings:
+    return RedisSettings.from_dsn(get_settings().redis_url)
+
+
+async def _arq_enqueue(job: str, *args) -> None:
+    global _pool
+    if _pool is None:
+        _pool = await create_pool(redis_settings())
+    await _pool.enqueue_job(job, *args)
+
+
+enqueue: Enqueue = _arq_enqueue
+
+
+def set_enqueue(fn: Enqueue) -> None:
+    global enqueue
+    enqueue = fn
+
+
+async def submit(job: str, *args) -> None:
+    await enqueue(job, *args)
