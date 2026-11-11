@@ -1,4 +1,4 @@
-import { FileAudio, FileText, Mic, UploadCloud } from 'lucide-react'
+import { FileAudio, FileText, MonitorSpeaker, UploadCloud, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Card, Textarea } from '@/components/ui/core'
@@ -51,11 +51,12 @@ export function CapturePanel({ meetingId, onStarted }: { meetingId: string; onSt
   return (
     <Card className="p-5">
       <h2 className="font-semibold">Add the meeting content</h2>
-      <p className="mb-4 mt-0.5 text-sm text-muted-foreground">Upload a recording, record live from your microphone, or paste an existing transcript.</p>
-      <Tabs defaultValue="upload">
+      <p className="mb-4 mt-0.5 text-sm text-muted-foreground">Take notes on a Google Meet call, a meeting in the room, or a recording you already have.</p>
+      <Tabs defaultValue="call">
         <TabsList className="mb-4">
+          <TabsTrigger value="call"><MonitorSpeaker className="size-4" /> Online call (Meet)</TabsTrigger>
+          <TabsTrigger value="room"><Users className="size-4" /> In the room</TabsTrigger>
           <TabsTrigger value="upload"><UploadCloud className="size-4" /> Upload recording</TabsTrigger>
-          <TabsTrigger value="live"><Mic className="size-4" /> Record live</TabsTrigger>
           <TabsTrigger value="text"><FileText className="size-4" /> Paste transcript</TabsTrigger>
         </TabsList>
         <TabsContent value="upload">
@@ -81,8 +82,11 @@ export function CapturePanel({ meetingId, onStarted }: { meetingId: string; onSt
             )}
           </div>
         </TabsContent>
-        <TabsContent value="live">
-          <LiveRecorder workspaceId={ws} meetingId={meetingId} onDone={onStarted} />
+        <TabsContent value="call">
+          <LiveRecorder mode="call" workspaceId={ws} meetingId={meetingId} onDone={onStarted} />
+        </TabsContent>
+        <TabsContent value="room">
+          <LiveRecorder mode="room" workspaceId={ws} meetingId={meetingId} onDone={onStarted} />
         </TabsContent>
         <TabsContent value="text" className="space-y-3">
           <Textarea className="min-h-56 font-mono text-xs" placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)} />
