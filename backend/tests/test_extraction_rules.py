@@ -143,3 +143,12 @@ def test_transcript_import_formats():
     assert [(s.speaker, s.text, s.end_ms) for s in segs] == [("Youssef", "Hello team", 4000), ("Ahmed", "Hi", 7500)]
     segs = parse_transcript("Ahmed: one\nMohamed: two")
     assert [s.speaker for s in segs] == ["Ahmed", "Mohamed"]
+
+
+def test_accepted_by_unknown_speaker_falls_back_to_named_request():
+    by = lines(("Ahmed", "Mohamed, can you handle the authentication API?"), (None, "Sure, I will do it."))
+    r = verify_assignment(ROSTER, "Mohamed", "accepted", "S0002", by)
+    assert r.member_id == M_ID and r.assignment_type == "direct"
+    # but an unrelated preceding line does not verify it
+    by = lines(("Ahmed", "The API is slow."), (None, "Sure, I will do it."))
+    assert verify_assignment(ROSTER, "Mohamed", "accepted", "S0002", by).member_id is None

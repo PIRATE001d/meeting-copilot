@@ -120,9 +120,23 @@ def verify_assignment(
         supported = named_in_segment or spoken_by_assignee
         assignment_type = "direct" if named_in_segment else ("self_commit" if spoken_by_assignee else None)
 
+    if not supported and assignment_type == "accepted":
+        # "Mohamed, can you handle X?" → "Sure." When the reply's speaker isn't identified, the
+        # request right before it, addressed to the assignee by name, is itself a direct assignment.
+        prev = by_ref.get(_prev_ref(assignment_ref))
+        if prev and (roster.mentioned_in(prev.text, canonical) or roster.mentioned_in(prev.text, raw_name)):
+            supported, assignment_type = True, "direct"
+
     if not supported:
         return AssignmentCheck(None, raw_name, None, ["assignee_unverified"])
     if res.status == "resolved":
         return AssignmentCheck(res.member_id, res.name, assignment_type, [])
     reason = "assignee_ambiguous" if res.status == "ambiguous" else "assignee_not_in_workspace"
     return AssignmentCheck(None, raw_name, assignment_type, [reason])
+
+
+def _prev_ref(ref: str | None) -> str:
+    try:
+        return f"S{int((ref or '')[1:]) - 1:04d}"
+    except ValueError:
+        return ""

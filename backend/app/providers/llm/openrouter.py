@@ -34,6 +34,8 @@ class OpenRouterLLM:
         self.api_key = api_key or s.openrouter_api_key
         if not self.api_key or not self.model:
             raise LLMError("OPENROUTER_API_KEY and OPENROUTER_MODEL must be set in .env")
+        # OpenRouter tries these in order when the primary model is rate-limited or down.
+        self.fallbacks = [m.strip() for m in (s.openrouter_fallback_models or "").split(",") if m.strip() and m.strip() != self.model][:2]
         self.base_url = s.openrouter_base_url
         self.limiter = RateLimiter(s.llm_rpm)
         self._json_mode_supported = True
@@ -45,6 +47,8 @@ class OpenRouterLLM:
             "temperature": temperature,
             "max_tokens": max_tokens,
         }
+        if self.fallbacks:
+            body["models"] = [self.model, *self.fallbacks]
         if json_mode and self._json_mode_supported:
             body["response_format"] = {"type": "json_object"}
         headers = {
@@ -91,6 +95,8 @@ class OpenRouterLLM:
                     await asyncio.sleep(delay)
                     continue
                 usage = data.get("usage") or {}
+                if data.get("model") and data["model"] != self.model:
+                    log.info("Served by fallback model %s", data["model"])
                 return LLMResult(
                     text=text,
                     prompt_tokens=usage.get("prompt_tokens", 0),

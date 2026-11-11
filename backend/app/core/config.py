@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str | None = None
     openrouter_model: str | None = None
+    openrouter_fallback_models: str | None = None  # comma-separated
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_rpm: int = 15
     llm_window_tokens: int = 6000

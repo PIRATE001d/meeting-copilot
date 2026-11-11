@@ -24,7 +24,26 @@ async def run_extraction(ctx, meeting_id: str):
     await run(uuid.UUID(meeting_id))
 
 
+async def startup(ctx):
+    """Jobs don't survive a worker restart (max_tries=1), so release meetings left mid-processing."""
+    from sqlalchemy import update
+
+    from app.core import db
+    from app.models import Meeting
+
+    async with db.sessionmaker()() as s:
+        res = await s.execute(
+            update(Meeting).where(Meeting.status == "processing")
+            .values(status="failed", processing_stage="failed",
+                    error="Processing was interrupted (worker restarted). Retry the AI analysis.")
+        )
+        await s.commit()
+        if res.rowcount:
+            logging.getLogger(__name__).warning("Released %s interrupted meeting(s)", res.rowcount)
+
+
 class WorkerSettings:
+    on_startup = startup
     functions = [process_recording, process_transcript, run_extraction]
     redis_settings = redis_settings()
     max_jobs = 1  # Whisper is CPU-heavy and free LLM tiers are rate limited
