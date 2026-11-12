@@ -16,7 +16,7 @@ from app.pipeline.transcript_import import ImportedSegment
 from app.providers.diarization import get_diarizer
 from app.providers.storage import get_storage
 from app.providers.stt import get_batch_stt
-from app.providers.stt.base import SttSegment
+from app.providers.stt.base import SttSegment, whisper_language
 
 log = logging.getLogger(__name__)
 
@@ -126,12 +126,16 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
                     asyncio.run_coroutine_threadsafe(set_stage(meeting_id, "transcribe", p), loop)
 
             stt = get_batch_stt()
-            segments = await asyncio.to_thread(stt.transcribe_file, wav, language, on_progress, hotwords)
+            # Deepgram takes regional codes (ar-MA for Darija); whisper only the base code
+            stt_language = language if stt.name == "deepgram" else whisper_language(language)
+            segments = await asyncio.to_thread(stt.transcribe_file, wav, stt_language, on_progress, hotwords)
 
             await set_stage(meeting_id, "diarize", 0.0)
-            aligned = provider_speakers(segments)
-            if aligned is None:  # the STT didn't diarize: run pyannote and align words to its turns
-                diarizer = await asyncio.to_thread(get_diarizer)
+            # pyannote is the more accurate diarizer, so it wins when configured. Deepgram's own
+            # speaker numbers are the fallback when it isn't (no HF_TOKEN).
+            diarizer = await asyncio.to_thread(get_diarizer)
+            aligned = None if diarizer.available else provider_speakers(segments)
+            if aligned is None:
                 turns = await asyncio.to_thread(diarizer.diarize, wav, None)
                 aligned = audio.align(segments, turns)
 

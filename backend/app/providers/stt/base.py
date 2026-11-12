@@ -27,6 +27,11 @@ class SttSegment:
     speaker: int | None = None
 
 
+def whisper_language(code: str | None) -> str | None:
+    """Whisper takes ISO 639-1 codes only: `ar-MA` (Darija, a Deepgram code) becomes `ar`."""
+    return code.split("-")[0].lower() if code else None
+
+
 class SpeechToText(Protocol):
     name: str
 

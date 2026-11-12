@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge, Button } from '@/components/ui/core'
 import { cn, fmtTs } from '@/lib/utils'
-import { groupTurns, type LiveSegment, speakerLabel } from './liveTurns'
+import { groupTurns, hasMultipleSpeakers, type LiveSegment, speakerLabel } from './liveTurns'
 
 // Captures mic audio at 16 kHz and posts Int16 PCM chunks (~100 ms = 1,600 samples) to the main thread.
 const WORKLET = `
@@ -73,6 +73,7 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
   const nearBottomRef = useRef(true)
   const breakNextRef = useRef(false) // an utterance_end arrived: the next segment opens a new paragraph
   const turns = useMemo(() => groupTurns(segments), [segments])
+  const showSpeakers = useMemo(() => hasMultipleSpeakers(segments), [segments])
 
   const cleanupAudio = () => {
     streamsRef.current.forEach((st) => st.getTracks().forEach((t) => t.stop()))
@@ -234,7 +235,7 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
           <p key={i} className="speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(t.start_ms)}</span>{t.paragraphs[0].text}</p>
         ) : (
           <div key={i} className="mb-3">
-            <div className="mb-0.5 text-xs font-medium text-muted-foreground">{speakerLabel(t.speaker)}</div>
+            {showSpeakers && <div className="mb-0.5 text-xs font-medium text-muted-foreground">{speakerLabel(t.speaker)}</div>}
             {t.paragraphs.map((p, j) => (
               <p key={j} className="speech mb-1.5 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(p.start_ms)}</span>{p.text}</p>
             ))}
@@ -242,7 +243,7 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
         ))}
         {partial && (
           <div>
-            {partial.speaker !== undefined && partial.speaker !== turns.at(-1)?.speaker && (
+            {showSpeakers && partial.speaker !== undefined && partial.speaker !== turns.at(-1)?.speaker && (
               <div className="mb-0.5 text-xs font-medium text-muted-foreground">{speakerLabel(partial.speaker)}</div>
             )}
             <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}</p>

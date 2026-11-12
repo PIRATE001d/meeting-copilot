@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTurns, speakerLabel } from './liveTurns'
+import { groupTurns, hasMultipleSpeakers, speakerLabel } from './liveTurns'
 
 describe('groupTurns', () => {
   it('keeps one turn per segment when there is no speaker (whisper fallback)', () => {
@@ -52,6 +52,18 @@ describe('groupTurns', () => {
     const segs = [{ start_ms: 0, text: 'a', speaker: 0 }, { start_ms: 1, text: 'b', speaker: 0 }]
     groupTurns(segs)
     expect(segs.map((s) => s.text)).toEqual(['a', 'b'])
+  })
+})
+
+describe('hasMultipleSpeakers', () => {
+  it('is false for no speakers or a single one', () => {
+    expect(hasMultipleSpeakers([])).toBe(false)
+    expect(hasMultipleSpeakers([{ start_ms: 0, text: 'a' }])).toBe(false)
+    expect(hasMultipleSpeakers([{ start_ms: 0, text: 'a', speaker: 0 }, { start_ms: 1, text: 'b', speaker: 0 }])).toBe(false)
+  })
+
+  it('is true once two speakers appear', () => {
+    expect(hasMultipleSpeakers([{ start_ms: 0, text: 'a', speaker: 0 }, { start_ms: 1, text: 'b' }, { start_ms: 2, text: 'c', speaker: 1 }])).toBe(true)
   })
 })
 

@@ -39,7 +39,7 @@ class DeepgramSTT:
         code-switching). Hotwords (participant names) become one `keyterm` each."""
         p = [
             ("model", self.model),
-            ("language", language or self.language),
+            ("language", batch_language(language or self.language)),
             ("smart_format", "true"),
             ("punctuate", "true"),
             ("diarize", "true" if self.diarize else "false"),
@@ -103,7 +103,7 @@ def map_response(body: dict, fallback_language: str | None = None) -> list[SttSe
                 start=float(u["start"]), end=float(u["end"]), text=text, language=lang,
                 confidence=_round(u.get("confidence")), words=words, speaker=u.get("speaker"),
             ))
-        return out
+        return merge_utterances(out)
 
     for ch_idx, ch in enumerate(channels):
         alt = (ch.get("alternatives") or [{}])[0]
@@ -118,6 +118,39 @@ def map_response(body: dict, fallback_language: str | None = None) -> list[SttSe
             confidence=_round(alt.get("confidence")), words=[_word(w) for w in raw],
             speaker=speakers.pop() if len(speakers) == 1 else None,
         ))
+    return out
+
+
+def batch_language(code: str) -> str:
+    """The pre-recorded API with `ar-MA` skipped the first 12.7 s of the Darija sample (no words at
+    all), while `ar` transcribed it from 0.0 with the same dialect wording. Streaming `ar-MA` was
+    fine, so only batch maps it to `ar`."""
+    return "ar" if code.lower() == "ar-ma" else code
+
+
+SENTENCE_END = (".", "?", "!", "\u061f", "\u2026")  # incl. Arabic question mark and ellipsis
+MERGE_GAP_S = 1.0
+MERGE_MAX_S = 20.0
+
+
+def merge_utterances(segs: list[SttSegment]) -> list[SttSegment]:
+    """Deepgram splits utterances at every 0.8 s pause, which cut the Darija sample into 2-word
+    pieces. Join consecutive pieces from the same speaker across short gaps until a sentence ends,
+    so segments read like sentences (raising `utt_split` instead merged whole meetings at 1.6 s)."""
+    out: list[SttSegment] = []
+    for sg in segs:
+        prev = out[-1] if out else None
+        if (prev is not None and prev.speaker == sg.speaker and sg.start - prev.end <= MERGE_GAP_S
+                and sg.end - prev.start <= MERGE_MAX_S and not prev.text.rstrip().endswith(SENTENCE_END)):
+            n_prev, n_new = len(prev.words) or 1, len(sg.words) or 1
+            conf = (None if prev.confidence is None or sg.confidence is None
+                    else round((prev.confidence * n_prev + sg.confidence * n_new) / (n_prev + n_new), 3))
+            out[-1] = SttSegment(
+                start=prev.start, end=sg.end, text=f"{prev.text} {sg.text}", language=prev.language or sg.language,
+                confidence=conf, words=prev.words + sg.words, speaker=prev.speaker,
+            )
+        else:
+            out.append(sg)
     return out
 
 

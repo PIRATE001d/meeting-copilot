@@ -17,6 +17,19 @@ export interface LiveTurn { speaker?: number; start_ms: number; paragraphs: Live
 export const speakerLabel = (speaker: number) => `Speaker ${speaker + 1}`
 
 /**
+ * Show speaker labels only once diarization has told two voices apart. Deepgram's streaming
+ * diarization often labels a whole meeting "Speaker 0"; a lone "Speaker 1" on every line is noise.
+ */
+export function hasMultipleSpeakers(segments: readonly LiveSegment[]): boolean {
+  const seen = new Set<number>()
+  for (const s of segments) {
+    if (s.speaker !== undefined) seen.add(s.speaker)
+    if (seen.size > 1) return true
+  }
+  return false
+}
+
+/**
  * Group segments into speaker turns. Segments without a speaker each become their own
  * single-paragraph turn, so the whisper fallback renders one line per segment as before.
  * Within a turn, segments are joined into one paragraph until an utterance_end breaks it.

@@ -287,6 +287,12 @@ def test_engine_selection(settings, caplog, monkeypatch):
     assert isinstance(tr, DeepgramLiveTranscriber) and "language=multi" in tr.url
     tr = live_mod.make_live_transcriber("ar", [])
     assert "language=ar&" in tr.url  # the meeting's language hint wins over DEEPGRAM_LANGUAGE
+    tr = live_mod.make_live_transcriber("ar-MA", [])
+    assert "language=ar-MA&" in tr.url  # Darija: Deepgram gets the regional code...
+    assert tr._whisper_factory(0).language == "ar"  # ...and the whisper fallback the base code
+
+    settings.deepgram_api_key = None
+    assert live_mod.make_live_transcriber("ar-MA", []).language == "ar"
 
     settings.live_stt = "whisper"
     assert isinstance(live_mod.make_live_transcriber(None, []), WhisperLiveTranscriber)

@@ -12,7 +12,7 @@ from app.pipeline.process import provider_speakers
 from app.providers import stt as stt_pkg
 from app.providers.stt import deepgram
 from app.providers.stt.base import SttSegment
-from app.providers.stt.deepgram import DeepgramSTT, map_response
+from app.providers.stt.deepgram import DeepgramSTT, batch_language, map_response, merge_utterances
 
 FIXTURE = Path(__file__).parent / "fixtures" / "deepgram_prerecorded.json"
 ROOT = Path(__file__).resolve().parents[2]
@@ -132,3 +132,30 @@ def test_live_deepgram_transcribes_sample():
     assert segs and all(sg.text and sg.words for sg in segs)
     assert all(sg.speaker is not None for sg in segs)
     assert all(segs[i].start <= segs[i + 1].start for i in range(len(segs) - 1))
+
+
+def _seg(start, end, text, speaker=0, n=1):
+    return SttSegment(start, end, text, confidence=0.9, speaker=speaker,
+                      words=[deepgram.Word(start, end, " w", 0.9, speaker) for _ in range(n)])
+
+
+def test_merge_utterances_joins_pause_split_pieces_into_sentences():
+    merged = merge_utterances([
+        _seg(0.0, 1.0, "السلام عليكم"), _seg(1.6, 2.4, "يالله نبداو."),  # same speaker, short gap
+        _seg(2.8, 3.5, "next one"),            # previous ended a sentence: new segment
+        _seg(3.9, 4.5, "other", speaker=1),    # speaker change
+        _seg(7.0, 8.0, "late", speaker=1),     # gap > 1 s
+    ])
+    assert [s.text for s in merged] == ["السلام عليكم يالله نبداو.", "next one", "other", "late"]
+    assert (merged[0].start, merged[0].end, len(merged[0].words), merged[0].speaker) == (0.0, 2.4, 2, 0)
+
+
+def test_merge_utterances_caps_length():
+    pieces = [_seg(i * 1.5, i * 1.5 + 1.2, f"p{i}") for i in range(20)]  # no punctuation, 30 s
+    assert all(s.end - s.start <= deepgram.MERGE_MAX_S for s in merge_utterances(pieces))
+    assert len(merge_utterances(pieces)) > 1
+
+
+def test_batch_language_avoids_ar_ma():
+    assert batch_language("ar-MA") == "ar" and batch_language("multi") == "multi" and batch_language("fr") == "fr"
+    assert dict(DeepgramSTT(api_key="k").params("ar-MA", None))["language"] == "ar"

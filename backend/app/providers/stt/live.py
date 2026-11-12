@@ -18,6 +18,8 @@ from typing import Protocol
 
 import numpy as np
 
+from app.providers.stt.base import whisper_language
+
 log = logging.getLogger(__name__)
 
 SR = 16000
@@ -145,10 +147,10 @@ def make_live_transcriber(language: str | None, participant_names: list[str]) ->
 
             return DeepgramLiveTranscriber(
                 s.deepgram_api_key, language or s.deepgram_language, participant_names,
-                model=s.deepgram_model, diarize=s.deepgram_diarize, whisper_language=language)
+                model=s.deepgram_model, diarize=s.deepgram_diarize, whisper_language=whisper_language(language))
         if not _warned_no_key:
             log.warning("LIVE_STT=deepgram but DEEPGRAM_API_KEY is empty; using whisper for live preview")
             _warned_no_key = True
     elif engine != "whisper":
         log.warning("unknown LIVE_STT=%r; using whisper for live preview", s.live_stt)
-    return WhisperLiveTranscriber(language, ", ".join(participant_names) or None)
+    return WhisperLiveTranscriber(whisper_language(language), ", ".join(participant_names) or None)

@@ -11,7 +11,7 @@ import type { Meeting } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const LANGUAGES = [
-  ['', 'Auto-detect (mixed languages OK)'], ['en', 'English'], ['fr', 'French'], ['ar', 'Arabic'], ['es', 'Spanish'],
+  ['', 'Auto-detect (mixed languages OK)'], ['en', 'English'], ['fr', 'French'], ['ar', 'Arabic'], ['ar-MA', 'Moroccan Darija'], ['es', 'Spanish'],
   ['de', 'German'], ['it', 'Italian'], ['pt', 'Portuguese'], ['nl', 'Dutch'], ['tr', 'Turkish'],
 ] as const
 
