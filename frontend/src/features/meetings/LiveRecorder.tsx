@@ -1,10 +1,11 @@
 import { CircleDot, Mic, MicOff, MonitorSpeaker, Pause, Play, Square, Users } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge, Button } from '@/components/ui/core'
 import { cn, fmtTs } from '@/lib/utils'
+import { groupTurns, type LiveSegment, speakerLabel } from './liveTurns'
 
-// Captures mic audio at 16 kHz and posts Int16 PCM chunks (~250 ms) to the main thread.
+// Captures mic audio at 16 kHz and posts Int16 PCM chunks (~100 ms = 1,600 samples) to the main thread.
 const WORKLET = `
 class PcmCapture extends AudioWorkletProcessor {
   constructor() { super(); this.buf = []; this.len = 0 }
@@ -17,7 +18,7 @@ class PcmCapture extends AudioWorkletProcessor {
         out[i] = s < 0 ? s * 0x8000 : s * 0x7fff
       }
       this.buf.push(out); this.len += out.length
-      if (this.len >= 4000) {
+      if (this.len >= 1600) {
         const all = new Int16Array(this.len); let o = 0
         for (const b of this.buf) { all.set(b, o); o += b.length }
         let peak = 0; for (let i = 0; i < all.length; i += 8) peak = Math.max(peak, Math.abs(all[i]))
@@ -31,7 +32,6 @@ class PcmCapture extends AudioWorkletProcessor {
 registerProcessor('pcm-capture', PcmCapture)
 `
 
-interface LiveSegment { start_ms: number; end_ms?: number; text: string }
 type State = 'idle' | 'connecting' | 'listening' | 'paused' | 'finalizing' | 'done' | 'error'
 export type CaptureMode = 'call' | 'room'
 
@@ -70,6 +70,9 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
   const [hasMic, setHasMic] = useState(true)
   const pausedRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const nearBottomRef = useRef(true)
+  const breakNextRef = useRef(false) // an utterance_end arrived: the next segment opens a new paragraph
+  const turns = useMemo(() => groupTurns(segments), [segments])
 
   const cleanupAudio = () => {
     streamsRef.current.forEach((st) => st.getTracks().forEach((t) => t.stop()))
@@ -82,7 +85,16 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
   }
 
   useEffect(() => () => { cleanupAudio(); wsRef.current?.close() }, [])
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [segments, partial])
+  // Follow new text only while the user is at the bottom; an instant jump avoids smooth-scroll
+  // animations piling up when partials arrive every few hundred ms.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (el && nearBottomRef.current) el.scrollTop = el.scrollHeight
+  }, [segments, partial])
+  const onScroll = () => {
+    const el = scrollRef.current
+    if (el) nearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+  }
   useEffect(() => {
     if (state !== 'listening') return
     const t = setInterval(() => setElapsed((e) => e + 1), 1000)
@@ -126,8 +138,13 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
       wsRef.current = ws
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data)
-        if (msg.type === 'segment') { setSegments((s) => [...s, msg]); setPartial(null) }
-        else if (msg.type === 'partial') setPartial(msg)
+        if (msg.type === 'segment') {
+          const seg: LiveSegment = { start_ms: msg.start_ms, end_ms: msg.end_ms, text: msg.text, speaker: msg.speaker ?? undefined, confidence: msg.confidence ?? undefined, breakBefore: breakNextRef.current }
+          breakNextRef.current = false
+          setSegments((s) => [...s, seg])
+          setPartial(null)
+        } else if (msg.type === 'partial') setPartial({ start_ms: msg.start_ms, text: msg.text, speaker: msg.speaker ?? undefined })
+        else if (msg.type === 'utterance_end') { breakNextRef.current = true; setPartial(null) }
         else if (msg.type === 'status') {
           if (msg.state === 'error') toast.error(msg.message ?? 'Live transcription error')
           else setState(msg.state)
@@ -209,14 +226,28 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
         Recording is visible and under your control. Let participants know the meeting is being recorded. The live transcript is a preview — when you stop, the full recording is
         re-transcribed with speaker detection and analyzed.
       </p>
-      <div ref={scrollRef} className="h-72 overflow-y-auto rounded-xl border bg-background p-4 scrollbar-thin" aria-live="polite">
+      <div ref={scrollRef} onScroll={onScroll} className="h-72 overflow-y-auto rounded-xl border bg-background p-4 scrollbar-thin" aria-live="polite">
         {segments.length === 0 && !partial && (
           <p className="text-sm text-muted-foreground">{active ? 'Listening. Words appear a few seconds after someone speaks.' : 'The live transcript appears here once you start.'}</p>
         )}
-        {segments.map((s, i) => (
-          <p key={i} className="speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(s.start_ms)}</span>{s.text}</p>
+        {turns.map((t, i) => t.speaker === undefined ? (
+          <p key={i} className="speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(t.start_ms)}</span>{t.paragraphs[0].text}</p>
+        ) : (
+          <div key={i} className="mb-3">
+            <div className="mb-0.5 text-xs font-medium text-muted-foreground">{speakerLabel(t.speaker)}</div>
+            {t.paragraphs.map((p, j) => (
+              <p key={j} className="speech mb-1.5 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(p.start_ms)}</span>{p.text}</p>
+            ))}
+          </div>
         ))}
-        {partial && <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}</p>}
+        {partial && (
+          <div>
+            {partial.speaker !== undefined && partial.speaker !== turns.at(-1)?.speaker && (
+              <div className="mb-0.5 text-xs font-medium text-muted-foreground">{speakerLabel(partial.speaker)}</div>
+            )}
+            <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}</p>
+          </div>
+        )}
       </div>
     </div>
   )
