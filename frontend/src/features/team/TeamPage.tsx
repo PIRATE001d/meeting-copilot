@@ -25,11 +25,11 @@ export function TeamPage() {
   })
 
   return (
-    <Page title="Team" description="People who appear in your meetings. Aliases help the AI match spoken names and spelling variants."
+    <Page title="Team" description="The people in your meetings. Tasks can only go to someone listed here, and nicknames help match the names people actually say."
       actions={isAdmin && <Button onClick={() => setEditing('new')}><Plus /> Add member</Button>}>
       {params.get('welcome') && (
-        <Card className="mb-4 border-primary/30 bg-primary/[0.03] p-4 text-sm">
-          <p className="font-medium">Welcome! Add your teammates first.</p>
+        <Card className="mb-6 border-primary/30 bg-primary/[0.04] p-5 text-sm">
+          <p className="text-[15px] font-semibold">Start by adding your teammates</p>
           <p className="mt-0.5 text-muted-foreground">Tasks are only assigned to people listed here. Teammates don't need an account; if you add their email, they're linked when they sign up.</p>
         </Card>
       )}
@@ -38,16 +38,16 @@ export function TeamPage() {
       {members.data && (
         <Card className="divide-y">
           {members.data.map((m) => (
-            <div key={m.id} className="flex items-center gap-3 px-4 py-3">
-              <Avatar name={m.display_name} className="size-8 text-xs" />
+            <div key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:flex-nowrap sm:px-5">
+              <Avatar name={m.display_name} className="size-9 text-xs" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-sm font-medium">
+                <div className="flex items-center gap-2 font-semibold">
                   {m.display_name}
                   {m.id === me?.member_id && <Badge variant="secondary">You</Badge>}
                   {!m.user_id && <Badge variant="outline">No account</Badge>}
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {m.email ?? 'No email'}{m.aliases.length > 0 && ` · also called ${m.aliases.join(', ')}`}
+                <div className="text-sm text-muted-foreground">
+                  {m.email ?? 'No email'}{m.aliases.length > 0 && <span className="ml-2">Also called {m.aliases.join(', ')}</span>}
                 </div>
               </div>
               <Badge variant="secondary" className="capitalize">{m.role}</Badge>
@@ -63,7 +63,7 @@ export function TeamPage() {
         </Card>
       )}
       {members.data?.length === 1 && !editing && (
-        <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground"><Users className="size-4" /> Only you so far. Add teammates so tasks can be assigned to them.</p>
+        <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" /> It's just you for now. Add teammates so tasks can be assigned to them.</p>
       )}
       {editing && <MemberDialog member={editing === 'new' ? null : editing} canSetRole={isAdmin} onClose={() => setEditing(null)} />}
     </Page>
@@ -94,23 +94,23 @@ function MemberDialog({ member, canSetRole, onClose }: { member: Member | null; 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={member ? `Edit ${member.display_name}` : 'Add team member'}>
-        <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+        <form className="space-y-4 p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
           <Field label="Name" hint="As people say it in meetings."><Input required autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Aliases" hint="Comma-separated nicknames and spellings, e.g. “Mohammed, Med, Mo”.">
+          <Field label="Nicknames and spellings" hint="Separate with commas, for example “Mohammed, Med, Mo”.">
             <Input value={aliases} onChange={(e) => setAliases(e.target.value)} />
           </Field>
           <Field label="Email (optional)"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           {canSetRole && (
             <Field label="Role">
               <NativeSelect value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                <option value="viewer">Viewer — read only</option>
-                <option value="member">Member — record meetings, review, manage tasks</option>
-                <option value="admin">Admin — manage team and projects</option>
+                <option value="viewer">Viewer: can read everything</option>
+                <option value="member">Member: records meetings, reviews, manages tasks</option>
+                <option value="admin">Admin: also manages the team and projects</option>
                 <option value="owner">Owner</option>
               </NativeSelect>
             </Field>
           )}
-          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={save.isPending}>Save</Button></div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" loading={save.isPending}>{member ? 'Save changes' : 'Add member'}</Button></div>
         </form>
       </DialogContent>
     </Dialog>

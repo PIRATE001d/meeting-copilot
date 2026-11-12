@@ -185,12 +185,12 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
         )}
         {active && (
           <div className="flex items-center gap-2">
-            <Badge variant={state === 'listening' ? 'destructive' : 'secondary'}>
-              <CircleDot className={cn(state === 'listening' && 'animate-pulse')} />{state === 'listening' ? 'Listening' : 'Paused'}
+            <Badge variant={state === 'listening' ? 'default' : 'secondary'} className={cn(state === 'listening' && 'bg-live/12 text-live')}>
+              <CircleDot className={cn(state === 'listening' && 'live-dot')} />{state === 'listening' ? 'Listening' : 'Paused'}
             </Badge>
-            <span className="font-mono text-sm tabular-nums text-muted-foreground">{fmtTs(elapsed * 1000)}</span>
+            <span className="timecode text-sm text-foreground">{fmtTs(elapsed * 1000)}</span>
             <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <div className="h-full bg-success transition-[width] duration-150" style={{ width: `${Math.min(100, level * 180)}%` }} />
+              <div className="h-full bg-primary transition-[width] duration-150" style={{ width: `${Math.min(100, level * 180)}%` }} />
             </div>
           </div>
         )}
@@ -205,18 +205,18 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
       {mode === 'call' && !canCaptureTab && (
         <p className="text-sm text-destructive">This browser can’t share tab audio. Use Chrome or Edge on desktop.</p>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="max-w-2xl text-sm text-muted-foreground">
         Recording is visible and under your control. Let participants know the meeting is being recorded. The live transcript is a preview — when you stop, the full recording is
         re-transcribed with speaker detection and analyzed.
       </p>
-      <div ref={scrollRef} className="h-72 overflow-y-auto rounded-lg border bg-muted/30 p-4 text-sm scrollbar-thin">
+      <div ref={scrollRef} className="h-72 overflow-y-auto rounded-xl border bg-background p-4 scrollbar-thin" aria-live="polite">
         {segments.length === 0 && !partial && (
-          <p className="text-muted-foreground">{active ? 'Listening… the transcript appears after a few seconds of speech.' : 'Live transcript will appear here.'}</p>
+          <p className="text-sm text-muted-foreground">{active ? 'Listening. Words appear a few seconds after someone speaks.' : 'The live transcript appears here once you start.'}</p>
         )}
         {segments.map((s, i) => (
-          <p key={i} className="mb-1.5"><span className="mr-2 font-mono text-xs text-muted-foreground">{fmtTs(s.start_ms)}</span>{s.text}</p>
+          <p key={i} className="speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(s.start_ms)}</span>{s.text}</p>
         ))}
-        {partial && <p className="text-muted-foreground italic"><span className="mr-2 font-mono text-xs">{fmtTs(partial.start_ms)}</span>{partial.text}</p>}
+        {partial && <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}</p>}
       </div>
     </div>
   )

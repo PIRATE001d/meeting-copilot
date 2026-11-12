@@ -5,19 +5,19 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold transition-[background-color,color,box-shadow,transform] active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90',
-        destructive: 'bg-destructive text-white shadow-sm hover:bg-destructive/90',
-        outline: 'border bg-card shadow-xs hover:bg-accent',
-        secondary: 'bg-secondary hover:bg-secondary/70',
-        ghost: 'hover:bg-accent',
+        default: 'bg-primary text-primary-foreground hover:bg-primary/88 shadow-[inset_0_-1px_0_rgb(0_0_0/0.18)]',
+        destructive: 'bg-destructive text-white hover:bg-destructive/90',
+        outline: 'border border-foreground/15 bg-card hover:border-foreground/30 hover:bg-accent/60',
+        secondary: 'bg-secondary hover:bg-accent',
+        ghost: 'text-foreground/80 hover:bg-accent hover:text-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
-        success: 'bg-success text-white shadow-sm hover:bg-success/90',
+        success: 'bg-success text-white hover:bg-success/90',
       },
-      size: { default: 'h-9 px-4', sm: 'h-8 px-3 text-xs', lg: 'h-10 px-6', icon: 'size-9', 'icon-sm': 'size-7' },
+      size: { default: 'h-9 px-3.5', sm: 'h-8 px-2.5 text-[13px]', lg: 'h-11 px-5 text-[15px]', icon: 'size-9', 'icon-sm': 'size-7' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },
@@ -40,7 +40,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = 'Button'
 
-const field = 'flex w-full rounded-md border bg-card px-3 py-1.5 text-sm shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+const field = 'flex w-full rounded-md border border-foreground/15 bg-card px-3 py-1.5 text-sm transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 hover:border-foreground/25 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 disabled:opacity-50'
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => <input ref={ref} className={cn(field, 'h-9', className)} {...props} />,
@@ -62,7 +62,7 @@ export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTML
 NativeSelect.displayName = 'NativeSelect'
 
 export function Label({ className, ...props }: React.LabelHTMLAttributes<HTMLLabelElement>) {
-  return <label className={cn('text-sm font-medium leading-none', className)} {...props} />
+  return <label className={cn('text-[13px] font-semibold leading-none', className)} {...props} />
 }
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: React.ReactNode; className?: string }) {
@@ -76,27 +76,27 @@ export function Field({ label, hint, children, className }: { label: string; hin
 }
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-lg border bg-card shadow-xs', className)} {...props} />
+  return <div className={cn('rounded-xl border bg-card', className)} {...props} />
 }
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('flex items-center justify-between gap-2 px-5 pt-4 pb-2', className)} {...props} />
 }
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn('text-sm font-semibold', className)} {...props} />
+  return <h3 className={cn('text-[15px] font-semibold', className)} {...props} />
 }
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('px-5 pb-4', className)} {...props} />
 }
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap [&_svg]:size-3', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-px text-xs font-medium whitespace-nowrap [&_svg]:size-3', {
   variants: {
     variant: {
-      default: 'border-transparent bg-primary/10 text-primary',
+      default: 'border-transparent bg-primary/12 text-primary',
       secondary: 'border-transparent bg-secondary text-muted-foreground',
-      outline: 'text-muted-foreground',
-      success: 'border-transparent bg-success/15 text-success',
+      outline: 'border-foreground/15 text-muted-foreground',
+      success: 'border-transparent bg-success/14 text-success',
       warning: 'border-transparent bg-warning/15 text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]',
-      destructive: 'border-transparent bg-destructive/10 text-destructive',
+      destructive: 'border-transparent bg-destructive/12 text-destructive',
     },
   },
   defaultVariants: { variant: 'default' },
@@ -107,7 +107,7 @@ export function Badge({ className, variant, ...props }: React.HTMLAttributes<HTM
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-md bg-muted', className)} />
+  return <div className={cn('animate-pulse rounded-xl bg-muted', className)} />
 }
 
 export function Spinner({ className }: { className?: string }) {
@@ -118,21 +118,22 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   icon?: React.ComponentType<{ className?: string }>; title: string; description?: string; action?: React.ReactNode; className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center rounded-lg border border-dashed px-6 py-12 text-center', className)}>
-      {Icon && <div className="mb-3 rounded-full bg-muted p-3"><Icon className="size-5 text-muted-foreground" /></div>}
-      <p className="font-medium">{title}</p>
-      {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
+    <div className={cn('flex flex-col items-start rounded-xl border border-dashed border-foreground/20 px-6 py-8 sm:px-8', className)}>
+      {Icon && <Icon className="mb-3 size-5 text-primary" />}
+      <p className="text-[15px] font-semibold">{title}</p>
+      {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
 }
 
+/** Muted, desaturated tones so avatars sit beside the spruce/marker palette without competing. */
 export function Avatar({ name, className }: { name: string; className?: string }) {
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360
   return (
     <span
-      className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold text-white', className)}
-      style={{ background: `oklch(0.6 0.13 ${hue})` }}
+      className={cn('inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white', className)}
+      style={{ background: `oklch(0.52 0.07 ${hue})` }}
       title={name}
     >
       {name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('')}
@@ -142,8 +143,23 @@ export function Avatar({ name, className }: { name: string; className?: string }
 
 export function ErrorBox({ error }: { error: unknown }) {
   return (
-    <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+    <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
       {error instanceof Error ? error.message : 'Something went wrong'}
+    </div>
+  )
+}
+
+/** A section title inside a page: plain, with an optional count and trailing actions. */
+export function SectionTitle({ children, count, action, className }: {
+  children: React.ReactNode; count?: number; action?: React.ReactNode; className?: string
+}) {
+  return (
+    <div className={cn('mb-3 flex items-baseline justify-between gap-3', className)}>
+      <h2 className="flex items-baseline gap-2 text-[15px] font-semibold">
+        {children}
+        {count !== undefined && <span className="text-sm font-medium tabular-nums text-muted-foreground">{count}</span>}
+      </h2>
+      {action}
     </div>
   )
 }

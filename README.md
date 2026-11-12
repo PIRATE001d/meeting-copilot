@@ -3,13 +3,13 @@
 </p>
 
 <p align="center">
-  <a href="#-quick-start"><img alt="Status" src="https://img.shields.io/badge/status-MVP-6d5dfc?style=flat-square"></a>
+  <a href="#-quick-start"><img alt="Status" src="https://img.shields.io/badge/status-MVP-1f5d50?style=flat-square"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-3.12-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="Whisper" src="https://img.shields.io/badge/speech--to--text-local%20Whisper-111827?style=flat-square">
-  <img alt="OpenRouter" src="https://img.shields.io/badge/LLM-OpenRouter-8b5cf6?style=flat-square">
+  <img alt="OpenRouter" src="https://img.shields.io/badge/LLM-OpenRouter-1f5d50?style=flat-square">
   <img alt="Playwright" src="https://img.shields.io/badge/Meet%20bot-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white">
 </p>
 
@@ -24,6 +24,7 @@
   <a href="#-the-notetaker-bot">Notetaker bot</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-accuracy-first">Accuracy</a> ·
+  <a href="#-design">Design</a> ·
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-roadmap">Roadmap</a>
 </p>
@@ -76,7 +77,7 @@
         <li>Kanban, list and calendar views with drag & drop</li>
         <li>Comments, full change history, AI vs manual badges</li>
         <li>Every task links back to its meeting & quote</li>
-        <li>Searchable knowledge base across all meetings</li>
+        <li><b>Search meetings</b>: find what was said or decided anywhere, and jump to the moment</li>
       </ul>
     </td>
   </tr>
@@ -88,7 +89,7 @@
 </p>
 <p align="center">
   <img src="docs/screenshots/capture.png" alt="Capture a Google Meet call" width="49%">
-  <img src="docs/screenshots/search.png" alt="Knowledge base search" width="49%">
+  <img src="docs/screenshots/search.png" alt="Search across meetings" width="49%">
 </p>
 
 ---
@@ -182,6 +183,25 @@ Live example from the sample meeting (real model output, after verification):
 
 ---
 
+## 🎨 Design
+
+The interface is built around one job: checking what the AI extracted against what people actually said.
+
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="Overview with the review queue" width="49%">
+  <img src="docs/screenshots/signin.png" alt="Sign-in screen" width="49%">
+</p>
+
+- **Speech looks like speech.** Interface text is set in *Schibsted Grotesk*; anything someone said out loud (transcript lines, evidence quotes, spoken deadlines) is set in the serif *Newsreader*, so a quote is never confused with UI.
+- **Evidence is highlighted, like marked-up minutes.** Quotes carry a highlighter stroke and a clickable timecode that plays that moment. It's the one loud element on the page; everything else stays quiet.
+- **Spruce green for work, red only for live.** Actions, focus and timecodes use spruce (`#1f5d50`); red is kept for recording and destructive actions. Light and dark themes share the same tokens (`frontend/src/index.css`).
+- **Review comes first.** The overview opens on the reports waiting for review, the sidebar shows the pending count, and a sticky bar on each report approves every unflagged item in one click. Empty report sections fold into the contents list instead of filling the page.
+- **Works on a phone.** The sidebar becomes a slide-out menu below 1024 px, tables scroll inside their card, and nothing scrolls sideways at 375 px. Keyboard focus is always visible and reduced-motion is respected.
+
+The design direction came from Anthropic's [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill, which is checked in at `.claude/skills/frontend-design/` so Claude Code picks it up for future UI work in this repo.
+
+---
+
 ## 🚀 Quick start
 
 **Requirements:** Docker, [uv](https://docs.astral.sh/uv/), Node 20+, ffmpeg (`brew install ffmpeg`), Google Chrome (used by the bot and for tab capture).
@@ -229,7 +249,7 @@ Then: **Meetings → Send notetaker → paste the Meet link → Admit the bot in
 <summary><b>📞 Recording a call without the bot</b></summary>
 
 1. Join the call in a Chrome tab.
-2. In Meeting Copilot, open your meeting → **Record this tab's call** → **Choose meeting tab & start**.
+2. In Meeting Copilot, open your meeting → **Record a call tab** → **Choose meeting tab & start**.
 3. Pick the **Chrome tab** with the call and switch on **“Also share tab audio”**.
 4. Click **Stop & analyze** when you're done, or use Chrome's *Stop sharing*.
 
@@ -270,7 +290,7 @@ Recording is always visible and started by you. Let participants know they're be
 
 | Layer | Tools |
 | --- | --- |
-| **Frontend** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Radix UI · TanStack Query · Zustand · dnd-kit |
+| **Frontend** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Radix UI · TanStack Query · Zustand · dnd-kit · self-hosted Schibsted Grotesk + Newsreader (Fontsource) |
 | **Backend** | Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · Pydantic v2 · arq workers · WebSockets |
 | **AI** | faster-whisper (local STT) · pyannote (diarization) · OpenRouter (any LLM) |
 | **Meet bot** | Playwright + Google Chrome · in-page WebRTC audio capture · live-caption speaker names |
@@ -296,16 +316,23 @@ meeting-copilot/
 │   ├── alembic/            # migrations
 │   └── tests/              # rules + end-to-end golden tests
 ├── frontend/src/
-│   ├── features/           # meetings · tasks · knowledge · team · overview
-│   ├── components/         # UI kit
+│   ├── features/           # meetings · tasks · search · team · overview
+│   ├── components/         # UI kit (buttons, fields, evidence quotes, badges)
 │   └── lib/                # API client, queries, types
-├── scripts/                # sample meeting generator
+├── scripts/                # sample meeting generator, README screenshot capture
+├── .claude/skills/         # frontend-design skill used for the UI
 └── docker-compose.yml
 ```
 </details>
 
 ```bash
 make test         # backend tests (Postgres required: `make infra`) + frontend type-check
+```
+
+To refresh the screenshots in `docs/screenshots/` after a UI change, run this against your local `make dev` with an existing local account (it signs in with a short-lived token minted from your own `JWT_SECRET`):
+
+```bash
+cd backend && PYTHONPATH=. uv run python ../scripts/screenshots.py --email you@example.test
 ```
 
 ---

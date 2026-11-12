@@ -45,19 +45,19 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
   const t = task.data
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent side="right" title={t?.title ?? 'Task'} description={t ? (t.source === 'ai' ? 'Created by AI from a meeting' : 'Created manually') : undefined}>
+      <DialogContent side="right" title={t?.title ?? 'Task'} description={t ? (t.source === 'ai' ? 'Picked up from a meeting' : 'Added by hand') : undefined}>
         {!t ? <div className="p-6"><Spinner /></div> : (
-          <div className="space-y-5 p-5">
+          <div className="space-y-6 p-5 sm:p-6">
             <div className="flex flex-wrap gap-1.5">
-              {t.source === 'ai' ? <Badge><Sparkles />AI-generated</Badge> : <Badge variant="secondary">Manual</Badge>}
-              {t.publication === 'draft' && <Badge variant="warning">Draft: not on the board yet</Badge>}
+              {t.source === 'ai' ? <Badge><Sparkles />From a meeting</Badge> : <Badge variant="secondary">Added by hand</Badge>}
+              {t.publication === 'draft' && <Badge variant="warning">Draft, not on the board yet</Badge>}
               {t.meeting_id && (
                 <Link to={`/meetings/${t.meeting_id}`} onClick={onClose}><Badge variant="outline"><Mic />{t.meeting_title ?? 'Source meeting'}</Badge></Link>
               )}
             </div>
             <Field label="Title"><Input key={t.title} defaultValue={t.title} onBlur={(e) => e.target.value.trim() && e.target.value !== t.title && patch({ title: e.target.value.trim() })} /></Field>
             <Field label="Description"><Textarea key={t.description} defaultValue={t.description} onBlur={(e) => e.target.value !== t.description && patch({ description: e.target.value })} /></Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Status">
                 <NativeSelect value={t.status} onChange={(e) => patch({ status: e.target.value as Task['status'] })}>
                   {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -78,7 +78,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
                   {['critical', 'high', 'medium', 'low'].map((p) => <option key={p} value={p}>{p}</option>)}
                 </NativeSelect>
               </Field>
-              <Field label="Project" className="col-span-2">
+              <Field label="Project" className="sm:col-span-2">
                 <NativeSelect value={t.project_id ?? ''} onChange={(e) => patch({ project_id: e.target.value || null })}>
                   <option value="">No project</option>
                   {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -95,30 +95,30 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
             <ReviewFlags reasons={t.review_reasons} needsReview={t.needs_review} status={t.review_status} />
             {t.evidence.length > 0 && (
               <div>
-                <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">From the meeting</h4>
+                <h4 className="text-sm font-semibold">What was said</h4>
                 <EvidenceList evidence={t.evidence} />
               </div>
             )}
 
             <div>
-              <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Comments</h4>
+              <h4 className="mb-2 text-sm font-semibold">Comments</h4>
               <div className="space-y-2">
                 {comments.data?.map((c) => (
-                  <div key={c.id} className="rounded-md bg-muted/50 p-2.5 text-sm">
-                    <div className="mb-0.5 text-xs text-muted-foreground"><span className="font-medium text-foreground">{c.author_name}</span> · {fmtDate(c.created_at, true)}</div>
+                  <div key={c.id} className="rounded-lg bg-muted/60 p-3 text-sm">
+                    <div className="mb-1 flex items-baseline gap-2 text-xs text-muted-foreground"><span className="text-sm font-semibold text-foreground">{c.author_name}</span>{fmtDate(c.created_at, true)}</div>
                     <p className="whitespace-pre-wrap">{c.body}</p>
                   </div>
                 ))}
               </div>
               <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (comment.trim()) addComment.mutate() }}>
-                <Input placeholder="Add a comment or update…" value={comment} onChange={(e) => setComment(e.target.value)} />
-                <Button type="submit" loading={addComment.isPending} disabled={!comment.trim()}>Post</Button>
+                <Input placeholder="Write a comment or progress update" aria-label="Comment" value={comment} onChange={(e) => setComment(e.target.value)} />
+                <Button type="submit" loading={addComment.isPending} disabled={!comment.trim()}>Post comment</Button>
               </form>
             </div>
 
             <div>
-              <h4 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">History</h4>
-              <ul className="space-y-1.5 text-xs text-muted-foreground">
+              <h4 className="mb-2 text-sm font-semibold">History</h4>
+              <ul className="space-y-2 border-l pl-4 text-sm text-muted-foreground">
                 {history.data?.map((h) => (
                   <li key={h.id}>
                     <span className="font-medium text-foreground">{h.actor_name ?? 'System'}</span>{' '}
@@ -128,14 +128,14 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
                           return `changed ${FIELD_LABEL[k] ?? k.replace('_', ' ')} from ${fmt(v.from)} to ${fmt(v.to)}`
                         }).join('; ')
                       : h.action}{' '}
-                    · {fmtDate(h.created_at, true)}
+                    <span className="ml-1 text-xs">{fmtDate(h.created_at, true)}</span>
                   </li>
                 ))}
                 {history.data?.length === 0 && <li>No changes yet.</li>}
               </ul>
             </div>
             <div className="border-t pt-4">
-              <Button variant="ghost" className="text-destructive" onClick={() => confirm('Delete this task?') && del.mutate()}><Trash2 /> Delete task</Button>
+              <Button variant="ghost" className="text-destructive" onClick={() => confirm('Delete this task and its comments? This cannot be undone.') && del.mutate()}><Trash2 /> Delete task</Button>
             </div>
           </div>
         )}

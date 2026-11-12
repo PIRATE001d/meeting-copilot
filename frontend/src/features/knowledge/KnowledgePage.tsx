@@ -10,7 +10,7 @@ function Highlight({ text, q }: { text: string; q: string }) {
   const words = q.trim().split(/\s+/).filter((w) => w.length > 1).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
   if (!words.length) return <>{text}</>
   const re = new RegExp(`(${words.join('|')})`, 'gi')
-  return <>{text.split(re).map((p, i) => (i % 2 ? <mark key={i} className="rounded bg-primary/20 px-0.5 text-foreground">{p}</mark> : p))}</>
+  return <>{text.split(re).map((p, i) => (i % 2 ? <mark key={i} className="mark bg-transparent text-foreground">{p}</mark> : p))}</>
 }
 
 export function KnowledgePage() {
@@ -24,50 +24,50 @@ export function KnowledgePage() {
   const res = useSearch(debounced)
 
   return (
-    <Page title="Knowledge Base" description="Search everything said and decided across your meetings.">
-      <div className="relative mb-6">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input autoFocus className="h-11 pl-10 text-base" placeholder="e.g. authentication, Stripe, dashboard…" value={q} onChange={(e) => setQ(e.target.value)} />
+    <Page title="Search meetings" description="Find what was said, decided or promised in any meeting, and jump to the moment it happened.">
+      <div className="relative mb-8 max-w-3xl">
+        <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+        <Input autoFocus aria-label="Search meetings" className="h-13 rounded-xl pl-12 text-[17px]" placeholder="Try “Stripe”, “checkout bug” or a teammate’s name" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {debounced.trim().length < 2 && (
-        <EmptyState icon={BookOpen} title="Search your meeting history"
-          description="Find when something was decided, who committed to what, and every time a topic came up." />
+        <EmptyState icon={BookOpen} title="Type at least two letters"
+          description="Results come from transcripts and from the decisions, features and tasks extracted from them." />
       )}
       {res.error && <ErrorBox error={res.error} />}
       {res.isLoading && <Skeleton className="h-64" />}
       {res.data && (
         res.data.items.length === 0 && res.data.segments.length === 0 ? (
-          <EmptyState title="No results" description="Try different words, or check spelling of names." />
+          <EmptyState title="Nothing matches that" description="Try fewer words, a synonym, or check how a name is spelled." />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
             <div>
-              <h2 className="mb-2 text-sm font-semibold">In transcripts <Badge variant="secondary">{res.data.segments.length}</Badge></h2>
-              <div className="space-y-2">
+              <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold">Said in meetings <span className="text-sm font-medium tabular-nums text-muted-foreground">{res.data.segments.length}</span></h2>
+              <div className="space-y-2.5">
                 {res.data.segments.map((s) => (
-                  <Link key={s.segment_id} to={`/meetings/${s.meeting_id}?tab=transcript`}>
-                    <Card className="p-3 hover:border-primary/40">
-                      <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                        <span><span className="font-medium text-foreground">{s.meeting_title}</span> · {fmtDate(s.meeting_date)}</span>
-                        <span className="font-mono">{fmtTs(s.start_ms)}</span>
+                  <Link key={s.segment_id} to={`/meetings/${s.meeting_id}?tab=transcript`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Card className="p-4 transition-colors hover:border-foreground/25">
+                      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
+                        <span className="min-w-0 truncate"><span className="font-semibold text-foreground">{s.meeting_title}</span><span className="ml-2">{fmtDate(s.meeting_date)}</span></span>
+                        <span className="timecode text-xs text-primary">{fmtTs(s.start_ms)}</span>
                       </div>
-                      <p className="text-sm"><span className="font-medium">{s.speaker}:</span> <Highlight text={s.text} q={debounced} /></p>
+                      <p className="leading-relaxed"><span className="mr-1.5 text-xs font-semibold text-muted-foreground">{s.speaker}</span><span className="speech text-[16px]"><Highlight text={s.text} q={debounced} /></span></p>
                     </Card>
                   </Link>
                 ))}
               </div>
             </div>
             <div>
-              <h2 className="mb-2 text-sm font-semibold">Decisions, features & tasks <Badge variant="secondary">{res.data.items.length}</Badge></h2>
-              <div className="space-y-2">
+              <h2 className="mb-3 flex items-baseline gap-2 text-[15px] font-semibold">Decisions, features and tasks <span className="text-sm font-medium tabular-nums text-muted-foreground">{res.data.items.length}</span></h2>
+              <div className="space-y-2.5">
                 {res.data.items.map((i) => (
-                  <Link key={i.id} to={i.type === 'task' ? `/tasks?task=${i.id}` : `/meetings/${i.meeting_id}`}>
-                    <Card className="p-3 hover:border-primary/40">
+                  <Link key={i.id} to={i.type === 'task' ? `/tasks?task=${i.id}` : `/meetings/${i.meeting_id}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <Card className="p-4 transition-colors hover:border-foreground/25">
                       <div className="flex items-center gap-1.5">
                         <Badge variant="outline" className="capitalize">{i.type.replace('_', ' ')}</Badge>
                         {i.status && <Badge variant="secondary" className="capitalize">{i.status.replace('_', ' ')}</Badge>}
                       </div>
-                      <p className="mt-1.5 text-sm font-medium"><Highlight text={i.title} q={debounced} /></p>
-                      <p className="text-xs text-muted-foreground">{i.meeting_title} · {fmtDate(i.created_at)}</p>
+                      <p className="mt-2 font-semibold leading-snug"><Highlight text={i.title} q={debounced} /></p>
+                      <p className="mt-0.5 text-sm text-muted-foreground">{i.meeting_title}, {fmtDate(i.created_at)}</p>
                     </Card>
                   </Link>
                 ))}

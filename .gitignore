@@ -12,4 +12,5 @@ backend/.models/
 samples/*.wav
 samples/*.aiff
 backend/data/
-.claude/
+.claude/*
+!.claude/skills/

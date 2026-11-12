@@ -31,31 +31,36 @@ export function ItemCard({ item, onJump, children, meta }: {
   const review = useReviewItem()
   const [edit, setEdit] = useState(false)
   const rejected = item.review_status === 'rejected'
+  const done = item.review_status === 'approved' || item.review_status === 'edited'
+  const flagged = item.needs_review && item.review_status === 'pending'
   return (
-    <div className={cn('rounded-lg border bg-card p-4', rejected && 'opacity-50', item.needs_review && item.review_status === 'pending' && 'border-warning/50')}>
-      <div className="flex items-start justify-between gap-3">
+    <article className={cn(
+      'relative rounded-xl border bg-card py-4 pl-5 pr-4 transition-opacity before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-full',
+      flagged ? 'before:bg-warning' : done ? 'before:bg-success' : rejected ? 'opacity-55 before:bg-muted-foreground/40' : 'before:bg-primary/45',
+    )}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <h4 className={cn('font-medium', rejected && 'line-through')}>{itemTitle(item)}</h4>
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className={cn('font-semibold leading-snug', rejected && 'line-through')}>{itemTitle(item)}</h4>
             {meta}
           </div>
-          {itemBody(item) && <p className="mt-1 text-sm text-muted-foreground">{itemBody(item)}</p>}
+          {itemBody(item) && <p className="mt-1 max-w-[70ch] text-sm leading-relaxed text-muted-foreground">{itemBody(item)}</p>}
           {children}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1.5">
           <ConfidenceBadge value={item.confidence} />
           <ReviewStatusBadge status={item.review_status} />
         </div>
       </div>
       <ReviewFlags reasons={item.review_reasons} needsReview={item.needs_review} status={item.review_status} />
       <EvidenceList evidence={item.evidence} onJump={onJump} compact />
-      <div className="mt-2 flex justify-end gap-1">
+      <div className="mt-3 flex flex-wrap justify-end gap-1">
         <Button size="sm" variant="ghost" onClick={() => setEdit(true)}><Pencil /> Edit</Button>
         <ReviewButtons status={item.review_status} busy={review.isPending}
-          onSet={(s) => review.mutate({ type: item.type, id: item.id, review_status: s })} />
+          onSet={(st) => review.mutate({ type: item.type, id: item.id, review_status: st })} />
       </div>
       {edit && <EditItemDialog item={item} onClose={() => setEdit(false)} />}
-    </div>
+    </article>
   )
 }
 
@@ -76,8 +81,8 @@ function EditItemDialog({ item, onClose }: { item: AnyItem; onClose: () => void 
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={`Edit ${item.type.replace('_', ' ')}`} description="Edits mark the item as reviewed and are recorded in history.">
-        <div className="space-y-4 p-5">
+      <DialogContent title={`Edit ${item.type.replace('_', ' ')}`} description="Saving marks the item as reviewed. The change is kept in its history.">
+        <div className="space-y-4 p-5 sm:p-6">
           <Field label={tKey === 'text' ? 'Question' : tKey === 'topic' ? 'Topic' : 'Title'}><Input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
           <Field label={bKey === 'answer' ? 'Answer' : bKey === 'summary' ? 'Summary' : bKey === 'detail' ? 'Detail' : 'Description'}>
             <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
@@ -91,7 +96,7 @@ function EditItemDialog({ item, onClose }: { item: AnyItem; onClose: () => void 
           )}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
-            <Button onClick={save} loading={review.isPending}>Save</Button>
+            <Button onClick={save} loading={review.isPending}>Save changes</Button>
           </div>
         </div>
       </DialogContent>

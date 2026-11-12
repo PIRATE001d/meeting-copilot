@@ -16,6 +16,10 @@ import { STATUSES, TaskDrawer } from './TaskDrawer'
 
 type View = 'board' | 'list' | 'calendar'
 
+const STATUS_DOT: Record<string, string> = {
+  todo: 'bg-muted-foreground/50', in_progress: 'bg-primary', in_review: 'bg-[#7a4b8c] dark:bg-[#c39ad4]', blocked: 'bg-destructive', done: 'bg-success',
+}
+
 export function TasksPage() {
   const [params, setParams] = useSearchParams()
   const view = (params.get('view') as View) || 'board'
@@ -40,42 +44,43 @@ export function TasksPage() {
   const byId = Object.fromEntries((members.data ?? []).map((m) => [m.id, m]))
 
   return (
-    <Page wide title="Tasks" description="Approved tasks from meetings and tasks you create yourself."
+    <Page wide title="Tasks" description="Tasks approved from meetings, plus the ones you add yourself."
       actions={<Button onClick={() => setCreating(true)}><Plus /> New task</Button>}>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-md border bg-card p-0.5">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-lg border bg-card p-0.5" role="tablist" aria-label="View">
           {([['board', Columns3, 'Board'], ['list', List, 'List'], ['calendar', CalendarDays, 'Calendar']] as const).map(([v, Icon, l]) => (
-            <button key={v} onClick={() => set('view', v === 'board' ? null : v)}
-              className={cn('flex items-center gap-1.5 rounded px-2.5 py-1 text-sm cursor-pointer', view === v ? 'bg-accent font-medium' : 'text-muted-foreground hover:text-foreground')}>
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => set('view', v === 'board' ? null : v)}
+              className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer', view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
               <Icon className="size-4" />{l}
             </button>
           ))}
         </div>
-        <Button size="sm" variant={filters.mine ? 'default' : 'outline'} onClick={() => set('mine', filters.mine ? null : '1')}>My tasks</Button>
-        <NativeSelect className="h-8 w-40 text-xs" value={filters.assignee ?? ''} onChange={(e) => set('assignee', e.target.value || null)} disabled={!!filters.mine}>
+        <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
+        <Button size="sm" variant={filters.mine ? 'secondary' : 'outline'} aria-pressed={!!filters.mine} className={cn(filters.mine && 'ring-1 ring-primary/40 text-primary')} onClick={() => set('mine', filters.mine ? null : '1')}>Assigned to me</Button>
+        <NativeSelect className="h-8 w-40 text-[13px]" aria-label="Assignee" value={filters.assignee ?? ''} onChange={(e) => set('assignee', e.target.value || null)} disabled={!!filters.mine}>
           <option value="">All assignees</option>
           {members.data?.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
         </NativeSelect>
-        <NativeSelect className="h-8 w-40 text-xs" value={filters.project_id ?? ''} onChange={(e) => set('project', e.target.value || null)}>
+        <NativeSelect className="h-8 w-40 text-[13px]" aria-label="Project" value={filters.project_id ?? ''} onChange={(e) => set('project', e.target.value || null)}>
           <option value="">All projects</option>
           {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </NativeSelect>
-        <NativeSelect className="h-8 w-32 text-xs" value={filters.priority ?? ''} onChange={(e) => set('priority', e.target.value || null)}>
+        <NativeSelect className="h-8 w-32 text-[13px]" aria-label="Priority" value={filters.priority ?? ''} onChange={(e) => set('priority', e.target.value || null)}>
           <option value="">Any priority</option>
           {['critical', 'high', 'medium', 'low'].map((p) => <option key={p} value={p}>{p}</option>)}
         </NativeSelect>
-        <NativeSelect className="h-8 w-32 text-xs" value={filters.source ?? ''} onChange={(e) => set('source', e.target.value || null)}>
-          <option value="">AI + manual</option>
-          <option value="ai">AI-generated</option>
-          <option value="manual">Manual</option>
+        <NativeSelect className="h-8 w-36 text-[13px]" aria-label="Source" value={filters.source ?? ''} onChange={(e) => set('source', e.target.value || null)}>
+          <option value="">From anywhere</option>
+          <option value="ai">From meetings</option>
+          <option value="manual">Added by hand</option>
         </NativeSelect>
       </div>
 
       {tasks.error && <ErrorBox error={tasks.error} />}
       {tasks.isLoading && <Skeleton className="h-96" />}
       {tasks.data && tasks.data.length === 0 && (
-        <EmptyState icon={Columns3} title="No tasks here yet"
-          description="Approve tasks in a meeting report to publish them, or create one manually."
+        <EmptyState icon={Columns3} title="No tasks match"
+          description="Publish tasks from a meeting report, add one by hand, or loosen the filters."
           action={<Button size="sm" onClick={() => setCreating(true)}><Plus /> New task</Button>} />
       )}
       {tasks.data && tasks.data.length > 0 && (
@@ -95,14 +100,14 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
-      className={cn('cursor-grab rounded-md border bg-card p-3 shadow-xs hover:border-primary/40 active:cursor-grabbing', isDragging && 'z-10 opacity-80 shadow-lg')}>
-      <p className="text-sm font-medium leading-snug">{t.title}</p>
+      className={cn('cursor-grab rounded-lg border bg-card p-3 transition-[border-color,box-shadow] hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing', isDragging && 'z-10 rotate-1 shadow-[0_16px_32px_-12px_rgb(8_20_16/0.4)]')}>
+      <p className="text-sm font-semibold leading-snug">{t.title}</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <PriorityBadge priority={t.priority} source={t.priority_source} />
-        {t.due_date && <Badge variant={overdue ? 'destructive' : 'secondary'}>{fmtDate(t.due_date)}</Badge>}
-        {t.source === 'ai' && <Sparkles className="size-3 text-primary" aria-label="AI-generated" />}
+        {t.due_date && <span className={cn('text-xs font-medium tabular-nums', overdue ? 'text-destructive' : 'text-muted-foreground')}>{overdue ? 'Late, ' : ''}{fmtDate(t.due_date)}</span>}
+        {t.source === 'ai' && <Sparkles className="size-3 text-primary" aria-label="From a meeting" />}
         {!!t.comment_count && <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground"><MessageSquare className="size-3" />{t.comment_count}</span>}
-        <span className="ml-auto">{member ? <Avatar name={member.display_name} /> : <span className="text-[11px] text-muted-foreground">Unassigned</span>}</span>
+        <span className="ml-auto">{member ? <Avatar name={member.display_name} /> : <span className="text-xs text-muted-foreground">No owner</span>}</span>
       </div>
     </div>
   )
@@ -111,9 +116,9 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
 function Column({ status, label, children, count }: { status: string; label: string; children: React.ReactNode; count: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   return (
-    <div ref={setNodeRef} className={cn('flex min-h-64 w-72 shrink-0 flex-col rounded-lg bg-muted/50 p-2', isOver && 'ring-2 ring-primary/40')}>
-      <div className="mb-2 flex items-center justify-between px-1.5 text-sm font-medium">
-        {label}<span className="text-xs text-muted-foreground">{count}</span>
+    <div ref={setNodeRef} className={cn('flex min-h-72 w-[18rem] shrink-0 flex-col rounded-xl bg-sidebar p-2 transition-shadow', isOver && 'ring-2 ring-primary/50')}>
+      <div className="mb-2 flex items-center gap-2 px-1.5 pt-1 text-sm font-semibold">
+        <span className={cn('size-2 rounded-full', STATUS_DOT[status])} aria-hidden />{label}<span className="ml-auto text-sm font-medium tabular-nums text-muted-foreground">{count}</span>
       </div>
       <div className="flex-1 space-y-2">{children}</div>
     </div>
@@ -148,15 +153,15 @@ function ListView({ tasks, members, onOpen }: { tasks: Task[]; members: Record<s
   const update = useUpdateTask()
   const sorted = [...tasks].sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
   return (
-    <Card className="overflow-hidden">
-      <table className="w-full text-sm">
-        <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-          <tr>{['Task', 'Assignee', 'Due', 'Priority', 'Status', 'Source'].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr>
+    <Card className="overflow-x-auto">
+      <table className="w-full min-w-[760px] text-sm">
+        <thead className="border-b bg-muted/40 text-left text-[13px] text-muted-foreground">
+          <tr>{['Task', 'Assignee', 'Due', 'Priority', 'Status', 'Source'].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y">
           {sorted.map((t) => (
             <tr key={t.id} className="hover:bg-accent/50">
-              <td className="px-4 py-2.5"><button className="text-left font-medium hover:text-primary cursor-pointer" onClick={() => onOpen(t.id)}>{t.title}</button></td>
+              <td className="px-4 py-2.5"><button className="text-left font-semibold hover:text-primary cursor-pointer" onClick={() => onOpen(t.id)}>{t.title}</button></td>
               <td className="px-4 py-2.5">{members[t.assignee_member_id ?? '']?.display_name ?? <span className="text-muted-foreground">Unassigned</span>}</td>
               <td className="px-4 py-2.5 text-muted-foreground">{fmtDate(t.due_date)}</td>
               <td className="px-4 py-2.5"><PriorityBadge priority={t.priority} source={t.priority_source} /></td>
@@ -165,7 +170,7 @@ function ListView({ tasks, members, onOpen }: { tasks: Task[]; members: Record<s
                   {STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </NativeSelect>
               </td>
-              <td className="px-4 py-2.5">{t.source === 'ai' ? <Badge><Sparkles />AI</Badge> : <Badge variant="secondary">Manual</Badge>}</td>
+              <td className="px-4 py-2.5">{t.source === 'ai' ? <Badge><Sparkles />Meeting</Badge> : <Badge variant="secondary">By hand</Badge>}</td>
             </tr>
           ))}
         </tbody>
@@ -182,25 +187,25 @@ function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) =
   for (let d = start; d <= end; d = addDays(d, 1)) days.push(d)
   const undated = tasks.filter((t) => !t.due_date && t.status !== 'done')
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 overflow-x-auto">
       <div className="flex items-center gap-2">
         <Button size="icon-sm" variant="outline" onClick={() => setMonth(startOfMonth(addDays(month, -1)))} aria-label="Previous month"><ChevronLeft /></Button>
         <Button size="icon-sm" variant="outline" onClick={() => setMonth(startOfMonth(addDays(endOfMonth(month), 1)))} aria-label="Next month"><ChevronRight /></Button>
-        <h2 className="font-medium">{format(month, 'MMMM yyyy')}</h2>
+        <h2 className="text-lg font-bold">{format(month, 'MMMM yyyy')}</h2>
         <Button size="sm" variant="ghost" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>
       </div>
-      <Card className="grid grid-cols-7 overflow-hidden">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="border-b bg-muted/40 px-2 py-1.5 text-xs font-medium text-muted-foreground">{d}</div>)}
+      <Card className="grid min-w-[700px] grid-cols-7 overflow-hidden">
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="border-b bg-muted/40 px-2 py-2 text-[13px] font-semibold text-muted-foreground">{d}</div>)}
         {days.map((d) => {
           const key = format(d, 'yyyy-MM-dd')
           const due = tasks.filter((t) => t.due_date === key)
           return (
             <div key={key} className={cn('min-h-24 border-b border-r p-1.5', !isSameMonth(d, month) && 'bg-muted/30 text-muted-foreground')}>
-              <div className={cn('mb-1 inline-flex size-6 items-center justify-center rounded-full text-xs', isToday(d) && 'bg-primary text-primary-foreground')}>{format(d, 'd')}</div>
+              <div className={cn('mb-1 inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold tabular-nums', isToday(d) && 'bg-primary text-primary-foreground')}>{format(d, 'd')}</div>
               <div className="space-y-1">
                 {due.map((t) => (
                   <button key={t.id} onClick={() => onOpen(t.id)}
-                    className={cn('block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] cursor-pointer', t.status === 'done' ? 'bg-success/15 line-through' : 'bg-primary/10 hover:bg-primary/20')}>
+                    className={cn('block w-full truncate rounded-md px-1.5 py-0.5 text-left text-xs font-medium cursor-pointer', t.status === 'done' ? 'bg-success/15 text-muted-foreground line-through' : 'bg-primary/12 hover:bg-primary/20')}>
                     {t.title}
                   </button>
                 ))}
@@ -209,7 +214,7 @@ function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) =
           )
         })}
       </Card>
-      {undated.length > 0 && <p className="text-xs text-muted-foreground">{undated.length} open task{undated.length === 1 ? '' : 's'} without a due date (see list view).</p>}
+      {undated.length > 0 && <p className="text-sm text-muted-foreground">{undated.length} open {undated.length === 1 ? 'task has' : 'tasks have'} no due date. They're in the list view.</p>}
     </div>
   )
 }
@@ -232,10 +237,10 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title="New task">
-        <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); create.mutate() }}>
+        <form className="space-y-4 p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); create.mutate() }}>
           <Field label="Title"><Input required autoFocus {...f('title')} /></Field>
           <Field label="Description"><Textarea {...f('description')} /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Assignee"><NativeSelect {...f('assignee_member_id')}><option value="">Unassigned</option>{members.data?.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}</NativeSelect></Field>
             <Field label="Due date"><Input type="date" {...f('due_date')} /></Field>
             <Field label="Priority"><NativeSelect {...f('priority')}><option value="">None</option>{['critical', 'high', 'medium', 'low'].map((p) => <option key={p}>{p}</option>)}</NativeSelect></Field>

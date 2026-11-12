@@ -9,8 +9,9 @@ import type { Meeting, Segment, Speaker } from '@/lib/types'
 import { cn, fmtTs } from '@/lib/utils'
 import { useQueryClient } from '@tanstack/react-query'
 
-const COLORS = ['text-indigo-600 dark:text-indigo-400', 'text-emerald-600 dark:text-emerald-400', 'text-amber-600 dark:text-amber-400',
-  'text-rose-600 dark:text-rose-400', 'text-sky-600 dark:text-sky-400', 'text-violet-600 dark:text-violet-400', 'text-teal-600 dark:text-teal-400']
+// Speaker colours: muted ink tones that stay readable in both themes.
+const COLORS = ['text-[#1f5d50] dark:text-[#6cc2a8]', 'text-[#7a4b8c] dark:text-[#c39ad4]', 'text-[#9a5a1c] dark:text-[#e0a86a]',
+  'text-[#2f5f8f] dark:text-[#8db8e4]', 'text-[#a23d4f] dark:text-[#ec8f9d]', 'text-[#5d6b1f] dark:text-[#b9c76c]', 'text-[#4b5560] dark:text-[#b4bec8]']
 
 export interface TranscriptHandle { jumpTo: (segmentId: string, startMs: number) => void }
 
@@ -62,7 +63,7 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
   })
 
   if (tr.isLoading) return <Skeleton className="h-96" />
-  if (!tr.data?.segments.length) return <EmptyState title="No transcript yet" />
+  if (!tr.data?.segments.length) return <EmptyState title="No transcript yet" description="The transcript appears here once the recording has been processed." />
 
   const segments = tr.data.segments.filter((s) => !q || s.text.toLowerCase().includes(q.toLowerCase()))
   const onTime = () => {
@@ -72,52 +73,52 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-      <Card className="flex min-h-0 flex-col">
-        <div className="flex items-center gap-2 border-b p-3">
-          <Search className="size-4 text-muted-foreground" />
-          <Input className="h-8 border-0 shadow-none focus-visible:ring-0" placeholder="Search transcript…" value={q} onChange={(e) => setQ(e.target.value)} />
-          {q && <span className="shrink-0 text-xs text-muted-foreground">{segments.length} matches</span>}
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <Card className="flex min-h-0 flex-col overflow-hidden">
+        <div className="flex items-center gap-2 border-b px-4 py-2">
+          <Search className="size-4 shrink-0 text-muted-foreground" />
+          <Input className="h-9 border-0 bg-transparent px-1 focus-visible:ring-0" aria-label="Search the transcript" placeholder="Search what was said" value={q} onChange={(e) => setQ(e.target.value)} />
+          {q && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{segments.length} {segments.length === 1 ? 'match' : 'matches'}</span>}
         </div>
         {tr.data.has_audio && (
-          <div className="border-b p-3">
+          <div className="border-b bg-muted/40 px-4 py-3">
             <audio ref={audio} controls preload="metadata" className="h-9 w-full" onTimeUpdate={onTime}
               src={`/api/v1/workspaces/${ws}/meetings/${meeting.id}/audio`} />
           </div>
         )}
-        <div ref={container} className="max-h-[65vh] space-y-0.5 overflow-y-auto p-3 scrollbar-thin">
+        <div ref={container} className="max-h-[68vh] overflow-y-auto px-2 py-3 scrollbar-thin sm:px-3">
           {segments.map((s: Segment, i) => {
             const prev = segments[i - 1]
             const sameSpeaker = prev && prev.speaker_id === s.speaker_id && !q
             return (
               <div key={s.id} data-seg={s.id}
-                className={cn('group rounded-md px-3 py-1.5 transition-colors',
-                  active === s.id && 'bg-primary/10 ring-1 ring-primary/30', playingIdx === s.idx && 'bg-accent')}>
+                className={cn('group relative rounded-lg px-3 py-1 transition-colors',
+                  playingIdx === s.idx && 'bg-accent/70 before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary')}>
                 {!sameSpeaker && (
-                  <div className="mb-0.5 mt-1.5 flex items-center gap-2 text-xs">
-                    <span className={cn('font-semibold', colorOf(s.speaker_id))}>{speakerName(speakers[s.speaker_id ?? ''])}</span>
+                  <div className="mb-0.5 mt-3 flex items-center gap-2 pl-[3.75rem] text-sm">
+                    <span className={cn('font-bold', colorOf(s.speaker_id))}>{speakerName(speakers[s.speaker_id ?? ''])}</span>
                   </div>
                 )}
                 <div className="flex gap-3">
-                  <button type="button" className="w-12 shrink-0 pt-0.5 text-left font-mono text-[11px] text-muted-foreground hover:text-primary cursor-pointer"
+                  <button type="button" className="timecode w-12 shrink-0 self-start rounded pt-[5px] text-left text-xs text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                     onClick={() => { if (audio.current) { audio.current.currentTime = s.start_ms / 1000; audio.current.play().catch(() => undefined) } }}
                     title={`${s.idx + 1 > 0 ? `S${String(s.idx + 1).padStart(4, '0')}` : ''}`}>
                     {fmtTs(s.start_ms)}
                   </button>
                   {editing === s.id ? (
                     <div className="flex-1 space-y-2">
-                      <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="min-h-16 text-sm" autoFocus />
+                      <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="speech min-h-16 text-base" autoFocus aria-label="Corrected text" />
                       <div className="flex gap-1">
                         <Button size="sm" onClick={() => updateSegment.mutate({ id: s.id, text: draft })} loading={updateSegment.isPending}><Check /> Save</Button>
                         <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X /></Button>
                       </div>
                     </div>
                   ) : (
-                    <p className="flex-1 text-sm leading-relaxed">
-                      {s.text}
-                      {s.edited && <span className="ml-1.5 text-[10px] text-muted-foreground">(edited)</span>}
+                    <p className="speech flex-1 text-[16.5px] leading-[1.6]">
+                      <span className={cn(active === s.id && 'mark')}>{s.text}</span>
+                      {s.edited && <span className="ml-1.5 font-sans text-xs text-muted-foreground">edited</span>}
                       <button type="button" onClick={() => { setEditing(s.id); setDraft(s.text) }}
-                        className="ml-1.5 inline-flex align-middle text-muted-foreground opacity-0 group-hover:opacity-100 cursor-pointer" aria-label="Edit segment">
+                        className="ml-1.5 inline-flex rounded align-middle text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer" aria-label="Correct this line">
                         <Pencil className="size-3" />
                       </button>
                     </p>
@@ -129,19 +130,19 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
         </div>
       </Card>
 
-      <Card className="h-fit p-4">
-        <h3 className="text-sm font-semibold">Speakers</h3>
-        <p className="mb-3 mt-0.5 text-xs text-muted-foreground">Map each detected voice to a participant. Re-run the AI analysis afterwards to use the new names.</p>
-        <div className="space-y-3">
+      <Card className="h-fit p-5 lg:sticky lg:top-4">
+        <h3 className="text-[15px] font-semibold">Who is speaking</h3>
+        <p className="mb-4 mt-1 text-sm text-muted-foreground">Match each voice to a participant. Re-run the AI analysis afterwards so the report uses the right names.</p>
+        <div className="space-y-5">
           {tr.data.speakers.map((sp) => {
             const suggestion = sp.suggested_participant_id && !sp.confirmed ? participants[sp.suggested_participant_id] : null
             return (
               <div key={sp.id} className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className={cn('font-semibold', colorOf(sp.id))}>{sp.label === 'UNKNOWN' ? 'Unknown Speaker' : sp.label.replace('SPEAKER_', 'Speaker ')}</span>
-                  {sp.confirmed ? <Badge variant="success"><Check />Confirmed</Badge> : <Badge variant="secondary">Unconfirmed</Badge>}
+                <div className="flex items-center justify-between text-sm">
+                  <span className={cn('font-bold', colorOf(sp.id))}>{sp.label === 'UNKNOWN' ? 'Unknown Speaker' : sp.label.replace('SPEAKER_', 'Speaker ')}</span>
+                  {sp.confirmed ? <Badge variant="success"><Check />Confirmed</Badge> : <Badge variant="outline">Not confirmed</Badge>}
                 </div>
-                <NativeSelect value={sp.participant_id ?? ''} className="h-8 text-xs"
+                <NativeSelect value={sp.participant_id ?? ''} className="h-9 text-sm" aria-label="Participant for this voice"
                   onChange={(e) => updateSpeaker.mutate({ id: sp.id, participant_id: e.target.value || null })}>
                   <option value="">Not identified</option>
                   {meeting.participants.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
@@ -149,15 +150,15 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
                 {suggestion && (
                   <Tooltip content={sp.suggestion_reason ?? 'Identified from the conversation'}>
                     <button type="button" onClick={() => updateSpeaker.mutate({ id: sp.id, accept_suggestion: true })}
-                      className="flex w-full items-center gap-1.5 rounded-md bg-primary/5 px-2 py-1 text-left text-xs text-primary hover:bg-primary/10 cursor-pointer">
-                      <Sparkles className="size-3" /> AI suggests <b>{suggestion.display_name}</b> — accept
+                      className="flex w-full items-center gap-1.5 rounded-md bg-primary/8 px-2.5 py-1.5 text-left text-sm text-primary hover:bg-primary/15 cursor-pointer">
+                      <Sparkles className="size-3.5" /> Sounds like <b>{suggestion.display_name}</b>. Use this name
                     </button>
                   </Tooltip>
                 )}
               </div>
             )
           })}
-          {meeting.participants.length === 0 && <p className="text-xs text-muted-foreground">Add participants to the meeting to map speakers.</p>}
+          {meeting.participants.length === 0 && <p className="text-sm text-muted-foreground">Add participants to the meeting to map speakers.</p>}
         </div>
       </Card>
     </div>

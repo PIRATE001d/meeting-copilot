@@ -46,16 +46,16 @@ export function SendBotForm({ meeting }: { meeting: Meeting }) {
         </Field>
       </div>
       {meeting.bot_status === 'failed' && meeting.bot_error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">Last attempt: {meeting.bot_error}</p>
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">The last attempt stopped: {meeting.bot_error}</p>
       )}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={!valid} loading={send.isPending}><Send /> Send notetaker</Button>
         {url && !valid && <span className="text-xs text-destructive">That doesn't look like a Google Meet link.</span>}
       </div>
-      <ul className="space-y-1 text-sm text-muted-foreground">
-        <li className="flex gap-2"><Bot className="mt-0.5 size-4 shrink-0" /> The bot joins as <b className="font-medium text-foreground">“{name || DEFAULT_BOT_NAME}”</b> with camera and mic off, and says in the chat that it's taking notes.</li>
-        <li className="flex gap-2"><UserCheck className="mt-0.5 size-4 shrink-0" /> Someone in the call may need to click <b className="font-medium text-foreground">Admit</b> when it knocks.</li>
-        <li className="flex gap-2"><LogOut className="mt-0.5 size-4 shrink-0" /> It leaves when everyone else does (or when you remove it), then the report is generated.</li>
+      <ul className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
+        <li className="flex gap-2.5"><Bot className="mt-0.5 size-4 shrink-0 text-primary" /><span> The bot joins as <b className="font-medium text-foreground">“{name || DEFAULT_BOT_NAME}”</b> with camera and mic off, and says in the chat that it's taking notes.</span></li>
+        <li className="flex gap-2.5"><UserCheck className="mt-0.5 size-4 shrink-0 text-primary" /><span> Someone in the call may need to click <b className="font-medium text-foreground">Admit</b> when it knocks.</span></li>
+        <li className="flex gap-2.5"><LogOut className="mt-0.5 size-4 shrink-0 text-primary" /><span> It leaves when everyone else does (or when you remove it), then the report is generated.</span></li>
       </ul>
     </form>
   )
@@ -76,14 +76,14 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
   const name = meeting.bot_name ?? DEFAULT_BOT_NAME
 
   return (
-    <Card className={cn('p-5', status === 'waiting_admission' && 'border-warning/60')}>
+    <Card className={cn('p-5 sm:p-6', status === 'waiting_admission' && 'border-warning/60', status === 'in_call' && 'border-live/40')}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className={cn('flex size-10 items-center justify-center rounded-full', status === 'in_call' ? 'bg-destructive/10 text-destructive' : 'bg-primary/10 text-primary')}>
-            {status === 'in_call' ? <CircleDot className="size-5 animate-pulse" /> : active ? <Loader2 className="size-5 animate-spin" /> : <Bot className="size-5" />}
+          <div className={cn('flex size-11 shrink-0 items-center justify-center rounded-full', status === 'in_call' ? 'bg-live/12 text-live' : 'bg-primary/12 text-primary')}>
+            {status === 'in_call' ? <CircleDot className="live-dot size-5" /> : active ? <Loader2 className="size-5 animate-spin" /> : <Bot className="size-5" />}
           </div>
           <div>
-            <p className="font-medium">
+            <p className="text-lg font-semibold">
               {status === 'in_call' ? `${name} is taking notes` : status === 'waiting_admission' ? `${name} is waiting in the lobby` : status === 'leaving' ? 'Leaving the call and saving the recording…' : status === 'failed' ? 'The notetaker stopped' : `${name} is on its way`}
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">
@@ -99,16 +99,16 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
         )}
       </div>
       {active && (
-        <div className="mt-5 grid grid-cols-5 gap-2">
+        <ol className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
           {STEPS.map((s, i) => (
-            <div key={s.label}>
-              <div className={cn('h-1.5 rounded-full', i < current ? 'bg-primary' : i === current ? 'bg-primary/60 animate-pulse' : 'bg-muted')} />
-              <div className={cn('mt-1.5 flex items-center gap-1 text-xs', i <= current ? 'text-foreground' : 'text-muted-foreground')}>
+            <li key={s.label}>
+              <div className={cn('h-1 rounded-full', i < current ? 'bg-primary' : i === current ? 'bg-primary/60 animate-pulse' : 'bg-muted')} />
+              <div className={cn('mt-2 flex items-center gap-1 text-sm', i <= current ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
                 {i < current && <Check className="size-3" />}{s.label}
               </div>
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </Card>
   )
@@ -116,7 +116,7 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
 
 export function BotBadge({ status }: { status: BotStatus | null }) {
   if (!status || !BOT_ACTIVE.includes(status)) return null
-  if (status === 'in_call') return <Badge variant="destructive"><Bot />In call</Badge>
+  if (status === 'in_call') return <Badge className="bg-live/12 text-live"><Bot />In the call</Badge>
   if (status === 'waiting_admission') return <Badge variant="warning"><Bot />Waiting to be admitted</Badge>
   return <Badge><Bot />Joining</Badge>
 }

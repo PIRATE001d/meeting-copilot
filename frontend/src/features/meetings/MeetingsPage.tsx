@@ -1,38 +1,50 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Bot, Mic, Plus } from 'lucide-react'
+import { Bot, Mic, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Page } from '@/app/layout'
 import { MeetingStatusBadge } from '@/components/items'
-import { Badge, Button, Card, EmptyState, ErrorBox, Field, Input, NativeSelect, Skeleton } from '@/components/ui/core'
+import { Button, EmptyState, ErrorBox, Field, Input, NativeSelect, Skeleton } from '@/components/ui/core'
 import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useWs } from '@/lib/queries'
 import type { Meeting } from '@/lib/types'
-import { BotBadge, DEFAULT_BOT_NAME, MEET_RE } from './NotetakerBot'
+import { BotBadge, MEET_RE } from './NotetakerBot'
 import { useMeetings, useProjects } from '@/lib/queries'
-import { fmtDate, fmtDuration } from '@/lib/utils'
+import { dayLabel, fmtDuration, fmtTime } from '@/lib/utils'
 
 export function MeetingsPage() {
   const meetings = useMeetings()
   const projects = useProjects()
+  const [params, setParams] = useSearchParams()
   const [q, setQ] = useState('')
   const [project, setProject] = useState('')
-  const [sending, setSending] = useState(false)
+  const sending = params.get('send') === '1'
+  const setSending = (v: boolean) => setParams(v ? { send: '1' } : {}, { replace: true })
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name
   const rows = (meetings.data ?? []).filter(
     (m) => (!q || m.title.toLowerCase().includes(q.toLowerCase())) && (!project || m.project_id === project),
   )
+  const groups = rows.reduce<{ day: string; items: typeof rows }[]>((acc, m) => {
+    const day = dayLabel(m.scheduled_at ?? m.created_at)
+    const last = acc[acc.length - 1]
+    if (last?.day === day) last.items.push(m)
+    else acc.push({ day, items: [m] })
+    return acc
+  }, [])
 
   return (
-    <Page title="Meetings" description="Every meeting becomes a structured, reviewable report."
+    <Page title="Meetings" description="Each meeting becomes a report you can check line by line against the transcript."
       actions={<>
         <Button variant="outline" asChild><Link to="/meetings/new"><Plus /> New meeting</Link></Button>
         <Button onClick={() => setSending(true)}><Bot /> Send notetaker</Button>
       </>}>
-      <div className="mb-4 flex gap-2">
-        <Input placeholder="Filter by title…" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
-        <NativeSelect value={project} onChange={(e) => setProject(e.target.value)} className="max-w-48">
+      <div className="mb-6 flex flex-wrap gap-2">
+        <div className="relative w-full sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Find a meeting" aria-label="Find a meeting by title" value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+        </div>
+        <NativeSelect value={project} onChange={(e) => setProject(e.target.value)} className="w-full sm:w-48" aria-label="Filter by project">
           <option value="">All projects</option>
           {projects.data?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </NativeSelect>
@@ -40,46 +52,41 @@ export function MeetingsPage() {
       {meetings.error && <ErrorBox error={meetings.error} />}
       {meetings.isLoading && <Skeleton className="h-64" />}
       {meetings.data && rows.length === 0 && (
-        <EmptyState icon={Mic} title={meetings.data.length ? 'No meetings match' : 'No meetings yet'}
-          description="Create a meeting, then upload a recording, paste a transcript or record live."
-          action={<Button asChild size="sm"><Link to="/meetings/new"><Plus /> New meeting</Link></Button>} />
+        <EmptyState icon={Mic} title={meetings.data.length ? 'No meetings match that search' : 'Record your first meeting'}
+          description={meetings.data.length ? 'Try another title or clear the project filter.' : 'Send the notetaker into a call, record the room, upload a recording or paste a transcript.'}
+          action={meetings.data.length ? <Button size="sm" variant="outline" onClick={() => { setQ(''); setProject('') }}>Clear filters</Button>
+            : <Button asChild size="sm"><Link to="/meetings/new"><Plus /> New meeting</Link></Button>} />
       )}
-      {rows.length > 0 && (
-        <Card className="overflow-hidden">
-          <table className="w-full text-sm">
-            <thead className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">Meeting</th>
-                <th className="px-4 py-2.5 font-medium">Date</th>
-                <th className="px-4 py-2.5 font-medium">Duration</th>
-                <th className="px-4 py-2.5 font-medium">Tasks</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map((m) => (
-                <tr key={m.id} className="hover:bg-accent/50">
-                  <td className="px-4 py-3">
-                    <Link to={`/meetings/${m.id}`} className="font-medium hover:text-primary">{m.title}</Link>
-                    {projectName(m.project_id) && <div className="text-xs text-muted-foreground">{projectName(m.project_id)}</div>}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{fmtDate(m.scheduled_at ?? m.created_at, true)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">{fmtDuration(m.duration_s)}</td>
-                  <td className="px-4 py-3">{m.task_count || '—'}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      {m.bot_status && ['queued', 'launching', 'joining', 'waiting_admission', 'in_call'].includes(m.bot_status)
-                        ? <BotBadge status={m.bot_status} />
-                        : <MeetingStatusBadge status={m.status} stage={m.processing_stage} />}
-                      {m.pending_review > 0 && m.status === 'ready' && <Badge variant="warning">{m.pending_review} to review</Badge>}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+      <div className="space-y-8">
+        {groups.map((g) => (
+          <section key={g.day}>
+            <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{g.day}</h2>
+            <ul className="overflow-hidden rounded-xl border bg-card">
+              {g.items.map((m) => {
+                const botActive = m.bot_status && ['queued', 'launching', 'joining', 'waiting_admission', 'in_call'].includes(m.bot_status)
+                return (
+                  <li key={m.id} className="border-b last:border-b-0">
+                    <Link to={`/meetings/${m.id}`}
+                      className="group grid grid-cols-[4.75rem_1fr] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[4.75rem_1fr_6rem_5rem_auto] sm:px-5">
+                      <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-muted-foreground">{fmtTime(m.scheduled_at ?? m.created_at)}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold group-hover:text-primary">{m.title}</span>
+                        {projectName(m.project_id) && <span className="block truncate text-sm text-muted-foreground">{projectName(m.project_id)}</span>}
+                      </span>
+                      <span className="col-start-2 text-sm text-muted-foreground sm:col-start-auto">{m.duration_s ? fmtDuration(m.duration_s) : 'Not recorded'}</span>
+                      <span className="hidden text-sm tabular-nums text-muted-foreground sm:block">{m.task_count ? `${m.task_count} ${m.task_count === 1 ? 'task' : 'tasks'}` : ''}</span>
+                      <span className="col-start-2 flex flex-wrap items-center gap-1.5 sm:col-start-auto sm:justify-end">
+                        {botActive ? <BotBadge status={m.bot_status} /> : <MeetingStatusBadge status={m.status} stage={m.processing_stage} />}
+                        {m.pending_review > 0 && m.status === 'ready' && <span className="mark rounded-[5px] text-xs font-semibold">{m.pending_review} to review</span>}
+                      </span>
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
       {sending && <SendNotetakerDialog onClose={() => setSending(false)} />}
     </Page>
   )
@@ -107,10 +114,13 @@ function SendNotetakerDialog({ onClose }: { onClose: () => void }) {
   })
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title="Send the notetaker to a call" description={`“${DEFAULT_BOT_NAME}” joins your Google Meet, takes notes and leaves when the call ends.`}>
-        <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); go.mutate() }}>
-          <Field label="Google Meet link"><Input autoFocus placeholder="https://meet.google.com/abc-defg-hij" value={url} onChange={(e) => setUrl(e.target.value)} /></Field>
-          <Field label="Title (optional)" hint="Participants are added automatically from who speaks in the call.">
+      <DialogContent title="Send the notetaker to a call" description="It joins your Google Meet as a participant, takes notes, and leaves when the call ends.">
+        <form className="space-y-4 p-5 sm:p-6" onSubmit={(e) => { e.preventDefault(); go.mutate() }}>
+          <Field label="Google Meet link">
+            <Input autoFocus placeholder="https://meet.google.com/abc-defg-hij" value={url} onChange={(e) => setUrl(e.target.value)} aria-invalid={!!url && !valid} />
+            {url && !valid && <p className="text-xs text-destructive">Paste a link like meet.google.com/abc-defg-hij.</p>}
+          </Field>
+          <Field label="Title" hint="Optional. Participants are added from who speaks in the call.">
             <Input placeholder="Weekly product sync" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <div className="flex justify-end gap-2">

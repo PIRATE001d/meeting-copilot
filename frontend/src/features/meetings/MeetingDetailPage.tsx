@@ -1,15 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CheckCheck, Download, FileText, MoreHorizontal, RefreshCw, ScrollText, Trash2 } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, CheckCheck, Clock, Download, FileText, MoreHorizontal, RefreshCw, ScrollText, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { MeetingStatusBadge, stageLabel } from '@/components/items'
-import { Button, Card, ErrorBox, Skeleton } from '@/components/ui/core'
+import { Avatar, Button, ErrorBox, Skeleton } from '@/components/ui/core'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useBulkReview, useInvalidate, useItems, useMeeting, useWs } from '@/lib/queries'
 import type { EvidenceItem, MeetingItems } from '@/lib/types'
-import { fmtDate, fmtDuration } from '@/lib/utils'
+import { cn, fmtDate, fmtDuration } from '@/lib/utils'
 import { CapturePanel } from './CapturePanel'
 import { BotStatusCard } from './NotetakerBot'
 import { BOT_ACTIVE } from '@/lib/types'
@@ -80,94 +80,111 @@ export function MeetingDetailPage() {
   const m = meeting.data
   const pending = items.data ? pendingItems(items.data) : []
   const confident = pending.filter((i) => !i.needs_review)
+  const flagged = pending.length - confident.length
+  const botActive = !!m.bot_status && BOT_ACTIVE.includes(m.bot_status)
+  const when = m.scheduled_at ?? m.started_at ?? m.created_at
 
   return (
-    <div className="mx-auto max-w-[1400px] px-8 py-7">
-      <Link to="/meetings" className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" /> Meetings</Link>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight">{m.title}</h1>
+    <div className="mx-auto max-w-[1400px] px-4 pb-16 pt-5 sm:px-8 sm:pt-7">
+      <Link to="/meetings" className="mb-4 inline-flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <ArrowLeft className="size-4" /> Meetings
+      </Link>
+      <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] sm:text-[30px]">{m.title}</h1>
             <MeetingStatusBadge status={m.status} stage={m.processing_stage} />
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {fmtDate(m.scheduled_at ?? m.started_at ?? m.created_at, true)} · {fmtDuration(m.duration_s)} · {m.participants.map((p) => p.display_name).join(', ') || 'No participants listed'}
-          </p>
+          <dl className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-1.5"><dt className="sr-only">Date</dt><CalendarDays className="size-4" /><dd>{fmtDate(when, true)}</dd></div>
+            <div className="flex items-center gap-1.5"><dt className="sr-only">Length</dt><Clock className="size-4" /><dd>{m.duration_s ? fmtDuration(m.duration_s) : 'Not recorded yet'}</dd></div>
+            <div className="flex items-center gap-2">
+              <dt className="sr-only">Participants</dt>
+              {m.participants.length ? (
+                <dd className="flex items-center gap-2">
+                  <span className="flex -space-x-1.5">{m.participants.slice(0, 5).map((p) => <Avatar key={p.id} name={p.display_name} className="ring-2 ring-background" />)}</span>
+                  <span className="max-w-[22rem] truncate">{m.participants.map((p) => p.display_name).join(', ')}</span>
+                </dd>
+              ) : <dd>No participants yet</dd>}
+            </div>
+          </dl>
         </div>
         <div className="flex items-center gap-2">
-          {ready && <Button variant="outline" onClick={exportMd}><Download /> Export</Button>}
+          {ready && <Button variant="outline" onClick={exportMd}><Download /> Export Markdown</Button>}
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label="More actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
             <DropdownMenuContent>
               <DropdownMenuItem disabled={!ready && m.status !== 'failed'} onSelect={() => rerun.mutate()}><RefreshCw /> Re-run AI analysis</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem className="text-destructive" onSelect={() => confirm('Delete this meeting, its recording and all extracted items?') && del.mutate()}>
+              <DropdownMenuItem className="text-destructive" onSelect={() => confirm('Delete this meeting, its recording and every item extracted from it? This cannot be undone.') && del.mutate()}>
                 <Trash2 className="!text-destructive" /> Delete meeting
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </header>
 
       {m.status === 'failed' && (
-        <Card className="mb-6 border-destructive/40 p-4">
-          <p className="font-medium text-destructive">Processing failed</p>
+        <div className="mb-6 rounded-xl border border-destructive/40 bg-destructive/5 p-5">
+          <p className="font-semibold text-destructive">Processing stopped</p>
           <p className="mt-1 text-sm text-muted-foreground">{m.error}</p>
           {m.duration_s ? <Button size="sm" className="mt-3" onClick={() => rerun.mutate()} loading={rerun.isPending}><RefreshCw /> Retry AI analysis</Button> : null}
-        </Card>
+        </div>
       )}
 
-      {m.bot_status && BOT_ACTIVE.includes(m.bot_status) && <div className="mb-6"><BotStatusCard meeting={m} /></div>}
+      {botActive && <div className="mb-6"><BotStatusCard meeting={m} /></div>}
 
-      {(m.status === 'draft' || (m.status === 'failed' && !m.duration_s)) && !(m.bot_status && BOT_ACTIVE.includes(m.bot_status)) && (
+      {(m.status === 'draft' || (m.status === 'failed' && !m.duration_s)) && !botActive && (
         <CapturePanel meeting={m} onStarted={() => qc.invalidateQueries({ queryKey: ['meeting'] })} />
       )}
 
-      {(m.status === 'processing' || (m.status === 'recording' && !(m.bot_status && BOT_ACTIVE.includes(m.bot_status)))) && (
-        <Card className="p-6">
-          <p className="font-medium">{m.status === 'recording' ? 'Recording in progress in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
-          <p className="mt-1 text-sm text-muted-foreground">You can leave this page; processing continues in the background.</p>
-          <div className="mt-5 grid grid-cols-4 gap-2">
-            {STAGES.map((s) => {
+      {(m.status === 'processing' || (m.status === 'recording' && !botActive)) && (
+        <section className="rounded-xl border bg-card p-5 sm:p-6" aria-live="polite">
+          <p className="text-lg font-semibold">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
+          <p className="mt-1 text-sm text-muted-foreground">You can leave this page. Processing carries on in the background and the report opens here when it's ready.</p>
+          <ol className="mt-6 grid gap-4 sm:grid-cols-4">
+            {STAGES.map((st, idx) => {
               const cur = STAGES.indexOf(m.processing_stage === 'speakers' ? 'diarize' : m.processing_stage ?? '')
-              const idx = STAGES.indexOf(s)
               const pct = idx < cur ? 100 : idx === cur ? Math.max(5, m.processing_progress * 100) : 0
               return (
-                <div key={s}>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
-                  <div className="mt-1.5 text-xs text-muted-foreground">{stageLabel(s)}</div>
-                </div>
+                <li key={st}>
+                  <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
+                  <div className={cn('mt-2 flex items-center gap-1.5 text-sm', idx <= cur ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+                    {idx < cur && <Check className="size-3.5 text-primary" />}{stageLabel(st)}
+                  </div>
+                </li>
               )
             })}
-          </div>
-        </Card>
+          </ol>
+        </section>
       )}
 
       {ready && (
         <Tabs value={tab} onValueChange={(v) => setParams(v === 'report' ? {} : { tab: v }, { replace: true })}>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b">
-            <TabsList className="border-b-0">
-              <TabsTrigger value="report"><FileText className="size-4" /> Report</TabsTrigger>
-              <TabsTrigger value="transcript"><ScrollText className="size-4" /> Transcript</TabsTrigger>
-            </TabsList>
-            {pending.length > 0 && tab === 'report' && (
-              <div className="mb-2 flex items-center gap-2 text-sm">
-                <span className="text-muted-foreground">{pending.length} item{pending.length === 1 ? '' : 's'} pending review{pending.length - confident.length > 0 && ` · ${pending.length - confident.length} flagged`}</span>
-                {confident.length > 0 && (
-                  <Button size="sm" variant="outline" loading={bulk.isPending}
-                    onClick={() => bulk.mutate({ items: confident.map((i) => ({ type: i.type, id: i.id })), review_status: 'approved' })}>
-                    <CheckCheck /> Approve {confident.length} unflagged
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-          <TabsContent value="report">
+          <TabsList className="mb-6">
+            <TabsTrigger value="report"><FileText className="size-4" /> Report</TabsTrigger>
+            <TabsTrigger value="transcript"><ScrollText className="size-4" /> Transcript</TabsTrigger>
+          </TabsList>
+          {pending.length > 0 && tab === 'report' && (
+            <div className="sticky top-3 z-20 mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-[0_8px_24px_-16px_rgb(8_20_16/0.4)] backdrop-blur sm:px-5">
+              <p className="text-sm">
+                <span className="mark font-semibold">{pending.length} {pending.length === 1 ? 'item' : 'items'} to review</span>
+                {flagged > 0 && <span className="ml-2 text-muted-foreground">{flagged} flagged for a closer look</span>}
+              </p>
+              {confident.length > 0 && (
+                <Button size="sm" loading={bulk.isPending}
+                  onClick={() => bulk.mutate({ items: confident.map((i) => ({ type: i.type, id: i.id })), review_status: 'approved' })}>
+                  <CheckCheck /> Approve {confident.length} unflagged
+                </Button>
+              )}
+            </div>
+          )}
+          <TabsContent value="report" className="focus-visible:outline-none">
             {items.error && <ErrorBox error={items.error} />}
             {items.isLoading && <Skeleton className="h-96" />}
             {items.data && <ReportView meeting={m} items={items.data} onJump={jump} />}
           </TabsContent>
-          <TabsContent value="transcript" forceMount hidden={tab !== 'transcript'}>
+          <TabsContent value="transcript" forceMount hidden={tab !== 'transcript'} className="focus-visible:outline-none">
             <TranscriptView ref={transcriptRef} meeting={m} highlight={highlight} />
           </TabsContent>
         </Tabs>

@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Page } from '@/app/layout'
-import { Button, Card, Field, Input, NativeSelect } from '@/components/ui/core'
+import { Button, Field, Input, NativeSelect } from '@/components/ui/core'
 import { TIMEZONES } from '@/features/auth/pages'
 import { api } from '@/lib/api'
 import { onError, useWorkspaces, useWs } from '@/lib/queries'
@@ -22,32 +22,36 @@ export function SettingsPage() {
     onError,
   })
   return (
-    <Page title="Settings">
-      <div className="max-w-xl space-y-4">
-        <Card className="space-y-4 p-5">
-          <h2 className="font-semibold">Workspace</h2>
+    <Page title="Settings" description="Workspace details, appearance, and how your data is handled.">
+      <div className="max-w-2xl divide-y rounded-xl border bg-card">
+        <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+          <div><h2 className="font-semibold">Workspace</h2><p className="mt-1 text-sm text-muted-foreground">{isAdmin ? 'Shown to everyone in it.' : 'Only admins can change these.'}</p></div>
+          <div className="space-y-4">
           <Field label="Name"><Input value={name} disabled={!isAdmin} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Default timezone" hint="New meetings use this timezone to resolve spoken deadlines.">
             <NativeSelect value={tz} disabled={!isAdmin} onChange={(e) => setTz(e.target.value)}>{TIMEZONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
           </Field>
-          {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save</Button>}
-        </Card>
-        <Card className="space-y-4 p-5">
-          <h2 className="font-semibold">Appearance</h2>
+          {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save workspace</Button>}
+          </div>
+        </section>
+        <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+          <div><h2 className="font-semibold">Appearance</h2><p className="mt-1 text-sm text-muted-foreground">Only on this device.</p></div>
+          <div>
           <Field label="Theme">
             <NativeSelect value={theme} onChange={(e) => setTheme(e.target.value as typeof theme)}>
-              <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+              <option value="system">Match system</option><option value="light">Light</option><option value="dark">Dark</option>
             </NativeSelect>
           </Field>
-        </Card>
-        <Card className="p-5 text-sm">
-          <h2 className="mb-1 font-semibold">AI & privacy</h2>
-          <p className="text-muted-foreground">
+          </div>
+        </section>
+        <section className="grid gap-4 p-5 text-sm sm:grid-cols-[180px_1fr] sm:p-6">
+          <h2 className="text-base font-semibold">AI and privacy</h2>
+          <p className="max-w-prose leading-relaxed text-muted-foreground">
             Audio is transcribed locally with Whisper on your server. Only transcript text is sent to the configured
             OpenRouter model for analysis. Recording is always started and stopped by you, never silently.
             AI-extracted items stay drafts until someone approves them.
           </p>
-        </Card>
+        </section>
       </div>
     </Page>
   )
