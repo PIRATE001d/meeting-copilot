@@ -39,7 +39,7 @@ async def settle(page: Page, ms: int = 900) -> None:
     await page.wait_for_timeout(ms)
 
 
-async def main(base: str, email: str, theme: str) -> None:
+async def main(base: str, email: str, theme: str, meeting: str | None = None) -> None:
     token = create_access_token(await user_id(email), minutes=15)
     OUT.mkdir(parents=True, exist_ok=True)
     host = base.split("://", 1)[1].split("/")[0].split(":")[0]
@@ -58,7 +58,10 @@ async def main(base: str, email: str, theme: str) -> None:
         await settle(page)
         ws = await page.evaluate("JSON.parse(localStorage.getItem('mc-app')).state.workspaceId")
         meetings = await (await page.request.get(f"{base}/api/v1/workspaces/{ws}/meetings")).json()
-        ready = max((m for m in meetings if m["status"] == "ready"), key=lambda m: (m["task_count"], m["pending_review"]))
+        ready_ones = [m for m in meetings if m["status"] == "ready" and (not meeting or m["title"] == meeting)]
+        if not ready_ones:
+            raise SystemExit(f"No ready meeting{f' titled {meeting!r}' if meeting else ''}")
+        ready = max(ready_ones, key=lambda m: (m["task_count"], m["pending_review"]))
         draft = next((m for m in meetings if m["status"] == "draft"), None)
 
         async def shot(name: str, url: str, *, scroll_to: str | None = None, height: int | None = None) -> None:
@@ -96,5 +99,6 @@ if __name__ == "__main__":
     ap.add_argument("--email", required=True)
     ap.add_argument("--base", default="http://localhost:5180")
     ap.add_argument("--theme", choices=["light", "dark"], default="light")
+    ap.add_argument("--meeting", help="title of the ready meeting to use for the report shots (default: most tasks)")
     a = ap.parse_args()
-    asyncio.run(main(a.base, a.email, a.theme))
+    asyncio.run(main(a.base, a.email, a.theme, a.meeting))

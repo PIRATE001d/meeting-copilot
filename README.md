@@ -8,7 +8,8 @@
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white">
   <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="Whisper" src="https://img.shields.io/badge/speech--to--text-local%20Whisper-111827?style=flat-square">
+  <img alt="Whisper" src="https://img.shields.io/badge/batch%20STT-local%20Whisper-111827?style=flat-square">
+  <img alt="Deepgram" src="https://img.shields.io/badge/live%20STT-Deepgram%20Nova--3-13EF93?style=flat-square">
   <img alt="OpenRouter" src="https://img.shields.io/badge/LLM-OpenRouter-1f5d50?style=flat-square">
   <img alt="Playwright" src="https://img.shields.io/badge/Meet%20bot-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white">
 </p>
@@ -23,6 +24,7 @@
   <a href="#-features">Features</a> ·
   <a href="#-the-notetaker-bot">Notetaker bot</a> ·
   <a href="#-how-it-works">How it works</a> ·
+  <a href="#%EF%B8%8F-speech-to-text">Speech-to-text</a> ·
   <a href="#-accuracy-first">Accuracy</a> ·
   <a href="#-design">Design</a> ·
   <a href="#-quick-start">Quick start</a> ·
@@ -48,7 +50,8 @@
         <li><b>Record this tab's call</b>: captures a Meet / Teams / Zoom web tab plus your mic, no bot in the call</li>
         <li><b>In the room</b>: a laptop mic for in-person meetings</li>
         <li><b>Upload</b> MP3, WAV, M4A, MP4, WebM… or <b>paste</b> a transcript / VTT export</li>
-        <li>Live transcript while you talk; the full re-transcription runs when you stop</li>
+        <li><b>Live transcript</b> streamed by Deepgram with speaker turns as you talk; the full re-transcription runs when you stop</li>
+        <li>English, French, Arabic and <b>Moroccan Darija</b>, mixed languages included</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -117,7 +120,7 @@ sequenceDiagram
     end
     Note over Bot,Meet: Everyone left · removed · 5 min of silence · 4 h max
     Bot->>App: Leave → send captions
-    App->>App: Whisper → speaker names from captions → AI report
+    App->>App: Whisper or Deepgram → speaker names from captions → AI report
     App-->>You: Report + draft tasks to review
 ```
 
@@ -138,8 +141,9 @@ flowchart LR
     BOT["🤖 Notetaker bot<br/>in Google Meet"] --> L
     A["🎧 Meet tab audio<br/>+ microphone"] --> L["⚡ Live stream<br/>WebSocket"]
     U["📁 Upload / 📝 transcript"] --> I
+    L -. "live preview" .-> DG["⚡ Deepgram<br/>streaming"]
     L --> I["🎛️ ffmpeg<br/>16 kHz mono"]
-    I --> W["🗣️ Whisper<br/>(local)"]
+    I --> W["🗣️ Whisper (local)<br/>or Deepgram batch"]
     W --> D["👥 Speaker<br/>diarization"]
     D --> X["🧠 LLM extraction<br/>(OpenRouter)"]
     BOT -. "captions: who is speaking" .-> D
@@ -150,11 +154,28 @@ flowchart LR
     H --> B["📋 Task board"]
 ```
 
-1. **Capture.** The bot (or your browser) streams audio to the server. Recording from a tab or mic shows a live transcript within seconds.
-2. **Transcribe.** When the call ends, the full recording is re-transcribed by Whisper **on your machine** with word timestamps. Speakers are named from Meet's captions (bot) or separated by diarization.
+1. **Capture.** The bot (or your browser) streams audio to the server, which forwards it to Deepgram for a live transcript with speaker turns in well under a second. Without a Deepgram key, a local Whisper rolling window does the live preview instead.
+2. **Transcribe.** When the call ends, the full recording is re-transcribed with word timestamps: by Whisper **on your machine** (default) or by Deepgram (`BATCH_STT=deepgram`). Speakers are named from Meet's captions (bot) or separated by diarization. This batch pass is the record of truth; the live text is only a preview.
 3. **Extract.** An LLM reads the transcript in overlapping windows and proposes structured items as strict JSON.
 4. **Verify.** Deterministic code checks every proposal against the transcript before anything is saved.
 5. **Review.** Everything lands as *pending*. Approve in bulk or edit; only approved tasks reach the board.
+
+---
+
+## 🗣️ Speech-to-text
+
+Two engines, picked per job. Both sit behind the same interface in `backend/app/providers/stt/`, so the browser, the bot and the pipeline don't care which one runs.
+
+| | Live preview (`LIVE_STT`) | Recording (`BATCH_STT`) |
+| --- | --- | --- |
+| **Deepgram** (Nova-3, cloud) | Default. Streams over `wss://api.deepgram.com/v1/listen` with interim results, endpointing and live speaker labels. Participant names are sent as keyterms. | Optional. Uses Deepgram's speaker labels unless pyannote is configured, and merges pause-split utterances into sentences. |
+| **Whisper** (faster-whisper, local) | Fallback: re-runs on a rolling 6–20 s window. Used automatically when there's no `DEEPGRAM_API_KEY` or Deepgram can't be reached. | Default. Runs on your machine, nothing leaves the server. |
+
+- **Never stuck.** If the Deepgram socket drops, the server reconnects once and replays the missed audio with timestamps kept aligned; if that fails, the session carries on with Whisper and the app shows *Live preview degraded*.
+- **Darija aware.** Pick *Moroccan Darija* on a meeting: Deepgram gets the regional `ar-MA` code for live streaming, Whisper gets base `ar`. *Auto-detect* uses Deepgram's `multi` mode for meetings that switch between Darija, French and English mid-sentence.
+- **No dropped speech.** Silero VAD removes silence before Whisper, and Whisper's own no-speech gate is turned off so hard-to-transcribe speech (Darija, heavy accents) isn't cut out of the transcript.
+
+Research notes and the rollout plan live in [`docs/realtime-transcript-plan.md`](docs/realtime-transcript-plan.md), [`docs/deepgram-open-questions.md`](docs/deepgram-open-questions.md) (language coverage, keyterms, diarization, pricing ≈ $0.011/min streaming with diarization) and an animated Whisper vs Deepgram explainer, [`docs/realtime-transcript-explainer.html`](docs/realtime-transcript-explainer.html).
 
 ---
 
@@ -192,13 +213,15 @@ The interface is built around one job: checking what the AI extracted against wh
   <img src="docs/screenshots/signin.png" alt="Sign-in screen" width="49%">
 </p>
 
-- **Speech looks like speech.** Interface text is set in *Schibsted Grotesk*; anything someone said out loud (transcript lines, evidence quotes, spoken deadlines) is set in the serif *Newsreader*, so a quote is never confused with UI.
+- **Speech looks like speech.** Interface text is set in *Hanken Grotesk*; anything someone said out loud (transcript lines, evidence quotes, spoken deadlines) is set in the serif *Newsreader*, so a quote is never confused with UI.
 - **Evidence is highlighted, like marked-up minutes.** Quotes carry a highlighter stroke and a clickable timecode that plays that moment. It's the one loud element on the page; everything else stays quiet.
-- **Spruce green for work, red only for live.** Actions, focus and timecodes use spruce (`#1f5d50`); red is kept for recording and destructive actions. Light and dark themes share the same tokens (`frontend/src/index.css`).
+- **Spruce green for work, red only for live.** Actions, focus and timecodes use spruce (`#1f5d50` light, `#96d2c2` dark) on a pale mint paper background; red is kept for recording and destructive actions. Light and dark themes share the same tokens (`frontend/src/index.css`), including `outline`, `topbar` and `mark-foreground`.
+- **Flat and tight.** Hairline borders, almost no shadows, small corner radii (3–8 px), and a translucent top bar over the content panel.
 - **Review comes first.** The overview opens on the reports waiting for review, the sidebar shows the pending count, and a sticky bar on each report approves every unflagged item in one click. Empty report sections fold into the contents list instead of filling the page.
+- **Mixed scripts.** Quotes in Arabic script, Latin Darija and French sit side by side; speaker labels in the live view appear only once a second speaker is detected.
 - **Works on a phone.** The sidebar becomes a slide-out menu below 1024 px, tables scroll inside their card, and nothing scrolls sideways at 375 px. Keyboard focus is always visible and reduced-motion is respected.
 
-The design direction came from Anthropic's [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill, which is checked in at `.claude/skills/frontend-design/` so Claude Code picks it up for future UI work in this repo.
+The design direction came from Anthropic's [`frontend-design`](https://github.com/anthropics/skills/tree/main/skills/frontend-design) skill, which is checked in at `.claude/skills/frontend-design/` so Claude Code picks it up for future UI work in this repo. The current look comes from a pass in [Google Stitch](https://stitch.withgoogle.com): the full design brief, with the design system and one prompt per screen, is in [`docs/stitch-design-brief.md`](docs/stitch-design-brief.md).
 
 ---
 
@@ -218,6 +241,14 @@ Add your [OpenRouter](https://openrouter.ai/keys) key to `.env`:
 OPENROUTER_API_KEY=sk-or-...
 OPENROUTER_MODEL=nvidia/nemotron-3.5-super-vl:free
 OPENROUTER_FALLBACK_MODELS=baidu/ernie-5.5-flash-preview:free,google/gemma-4-31b-it:free
+```
+
+For the live transcript, add a [Deepgram](https://console.deepgram.com) key too (optional: without it, live preview falls back to local Whisper):
+
+```ini
+DEEPGRAM_API_KEY=...
+LIVE_STT=deepgram     # deepgram | whisper
+BATCH_STT=whisper     # whisper (local) | deepgram
 ```
 
 ```bash
@@ -265,6 +296,10 @@ Recording is always visible and started by you. Let participants know they're be
 | `OPENROUTER_FALLBACK_MODELS` | Up to 2 comma-separated models, tried when the main one is busy or returns nothing. |
 | `LLM_REASONING` | `off` (default) stops reasoning models from spending their whole budget thinking; or `low` / `medium` / `high`. |
 | `LLM_RPM` | Requests per minute the pipeline allows itself (free tier ≈ 20). |
+| `DEEPGRAM_API_KEY` | Enables Deepgram. Empty = everything runs on local Whisper. |
+| `DEEPGRAM_MODEL` / `DEEPGRAM_LANGUAGE` / `DEEPGRAM_DIARIZE` | `nova-3`, `multi` (code-switching) and `true` by default. A meeting's own language setting overrides `DEEPGRAM_LANGUAGE`. |
+| `LIVE_STT` | `deepgram` (default; falls back to Whisper without a key or connection) or `whisper` for the live preview. |
+| `BATCH_STT` | `whisper` (default, local) or `deepgram` for the full re-transcription of recordings. |
 | `WHISPER_MODEL` | `tiny` → `large-v3`. `small` is a good CPU default. `WHISPER_DEVICE=mps` tries Apple-GPU acceleration. |
 | `HF_TOKEN` | Enables speaker diarization (pyannote). Accept the [model terms](https://huggingface.co/pyannote/speaker-diarization-3.1), then `cd backend && uv sync --extra diarization`. Without it, audio is attributed to “Unknown Speaker”. |
 | `STORAGE_BACKEND` | `local` (default) or `s3` with `S3_*` variables. |
@@ -277,7 +312,7 @@ Recording is always visible and started by you. Let participants know they're be
 <details>
 <summary><b>🔒 Privacy</b></summary>
 
-- Audio never leaves your server: transcription runs locally with Whisper.
+- With the defaults, recordings are transcribed locally with Whisper. If you set a `DEEPGRAM_API_KEY`, the **live** audio stream is sent to Deepgram (and stored recordings too, with `BATCH_STT=deepgram`). Leave the key empty, or set `LIVE_STT=whisper`, to keep all audio on your server.
 - Only transcript **text** is sent to the LLM you configure.
 - There's no hidden recording: capture is always started by a person, and the bot joins under its own name and announces itself in the chat.
 - The bot's Google sign-in lives in `backend/data/bot-profile/` on your machine and is never committed.
@@ -290,9 +325,9 @@ Recording is always visible and started by you. Let participants know they're be
 
 | Layer | Tools |
 | --- | --- |
-| **Frontend** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Radix UI · TanStack Query · Zustand · dnd-kit · self-hosted Schibsted Grotesk + Newsreader (Fontsource) |
+| **Frontend** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Radix UI · TanStack Query · Zustand · dnd-kit · self-hosted Hanken Grotesk + Newsreader (Fontsource) |
 | **Backend** | Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · Pydantic v2 · arq workers · WebSockets |
-| **AI** | faster-whisper (local STT) · pyannote (diarization) · OpenRouter (any LLM) |
+| **AI** | Deepgram Nova-3 (streaming + batch STT, raw WebSocket, no SDK) · faster-whisper + Silero VAD (local STT) · pyannote (diarization) · OpenRouter (any LLM) |
 | **Meet bot** | Playwright + Google Chrome · in-page WebRTC audio capture · live-caption speaker names |
 | **Data** | PostgreSQL 16 (full-text search) · Redis · local disk or S3 for recordings |
 
@@ -311,7 +346,7 @@ meeting-copilot/
 │   │   ├── pipeline/
 │   │   │   ├── process.py  # ingest → transcribe → diarize → extract
 │   │   │   └── extract/    # prompts, schemas, verifier, assignees, deadlines, dedupe
-│   │   ├── providers/      # stt · diarization · llm · storage
+│   │   ├── providers/      # stt (whisper, deepgram, deepgram_live) · diarization · llm · storage
 │   │   └── workers/        # arq jobs: pipeline worker + bot worker
 │   ├── alembic/            # migrations
 │   └── tests/              # rules + end-to-end golden tests
@@ -319,8 +354,10 @@ meeting-copilot/
 │   ├── features/           # meetings · tasks · search · team · overview
 │   ├── components/         # UI kit (buttons, fields, evidence quotes, badges)
 │   └── lib/                # API client, queries, types
-├── scripts/                # sample meeting generator, README screenshot capture
+├── docs/                   # screenshots, Stitch design brief, Deepgram plan & research
+├── scripts/                # sample meeting generators, demo seed, README screenshot capture
 ├── .claude/skills/         # frontend-design skill used for the UI
+├── .mcp.json               # Deepgram docs + dg CLI MCP servers for Claude Code
 └── docker-compose.yml
 ```
 </details>
@@ -329,11 +366,18 @@ meeting-copilot/
 make test         # backend tests (Postgres required: `make infra`) + frontend type-check
 ```
 
-To refresh the screenshots in `docs/screenshots/` after a UI change, run this against your local `make dev` with an existing local account (it signs in with a short-lived token minted from your own `JWT_SECRET`):
+> [!TIP]
+> Working on the Deepgram integration with Claude Code? `.mcp.json` registers two project MCP servers: `deepgram-docs` (Deepgram's documentation search) and `deepgram` (the [`dg` CLI](https://developers.deepgram.com) running `dg mcp`, which must be installed and on your `PATH`).
+
+To refresh the screenshots in `docs/screenshots/` after a UI change, seed a clean demo workspace once (the `ahmed@demo.test` account, a team, and the two sample recordings plus a pasted transcript), then capture against your local `make dev`. The capture script signs in with a short-lived token minted from your own `JWT_SECRET`:
 
 ```bash
-cd backend && PYTHONPATH=. uv run python ../scripts/screenshots.py --email you@example.test
+cd backend && uv run python ../scripts/seed_demo.py
+PYTHONPATH=. uv run python ../scripts/screenshots.py --email ahmed@demo.test --meeting "Mobile auth planning"
 ```
+
+> [!NOTE]
+> arq workers don't reload code. After pulling backend changes, restart `make dev` (or `make worker`) before reprocessing meetings.
 
 ---
 
@@ -342,6 +386,8 @@ cd backend && PYTHONPATH=. uv run python ../scripts/screenshots.py --email you@e
 - [x] **Phase 1: Core meeting intelligence.** Capture, transcription, extraction, verification, review, report, tasks, search.
 - [x] Google Meet / Teams / Zoom web capture via tab audio
 - [x] **Notetaker bot for Google Meet**: joins as a participant, names speakers from captions, leaves on its own
+- [x] **Realtime transcript with Deepgram**: streaming live preview with speaker turns, Whisper fallback, Moroccan Darija support
+- [ ] Compare Deepgram `multi` / `ar-MA` against Whisper on Darija samples before making Deepgram the batch default
 - [ ] Calendar auto-join: invite the bot's email to an event and it joins at start time
 - [ ] Notetaker bot for Microsoft Teams and Zoom web
 - [ ] **Phase 2: Live assistant.** Chrome extension with an in-call floating panel and live task detection
