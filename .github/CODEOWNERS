@@ -1,0 +1,14 @@
+# Every change needs the maintainer's review.
+*                         @PIRATE001d
+
+# Sensitive surfaces: auth, the Meet bot's Chrome profile, migrations.
+/backend/app/api/auth.py  @PIRATE001d
+/backend/app/core/        @PIRATE001d
+/backend/app/bot/         @PIRATE001d
+/backend/alembic/         @PIRATE001d
+
+# The agent loop itself.
+/AGENTS.md                @PIRATE001d
+/REVIEW.md                @PIRATE001d
+/.agents/                 @PIRATE001d
+/.github/                 @PIRATE001d
