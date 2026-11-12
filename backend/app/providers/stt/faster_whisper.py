@@ -45,6 +45,10 @@ class FasterWhisperSTT:
             multilingual=language is None,  # allows participants to switch languages mid-meeting
             word_timestamps=word_timestamps,
             vad_filter=True,
+            # Silero VAD already removes silence. Whisper's own no-speech gate (no_speech_prob > 0.6
+            # and avg_logprob < -1) would otherwise drop whole 30 s windows of real speech the model
+            # finds hard, e.g. Darija or heavy accents, leaving the transcript cut off mid-meeting.
+            no_speech_threshold=None,
             beam_size=5,
             condition_on_previous_text=False,  # reduces hallucination loops on long audio
             hotwords=hotwords,
