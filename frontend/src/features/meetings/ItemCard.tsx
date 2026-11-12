@@ -1,6 +1,6 @@
-import { Pencil } from 'lucide-react'
+import { BadgeCheck, Clock3, Pencil } from 'lucide-react'
 import { useState } from 'react'
-import { ConfidenceBadge, EvidenceList, ReviewButtons, ReviewFlags, ReviewStatusBadge } from '@/components/items'
+import { ConfidenceBadge, EvidenceList, ReviewButtons, ReviewFlags } from '@/components/items'
 import { Badge, Button, Field, Input, NativeSelect, Textarea } from '@/components/ui/core'
 import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { useReviewItem } from '@/lib/queries'
@@ -35,9 +35,16 @@ export function ItemCard({ item, onJump, children, meta }: {
   const flagged = item.needs_review && item.review_status === 'pending'
   return (
     <article className={cn(
-      'relative rounded-xl border bg-card py-4 pl-5 pr-4 transition-opacity before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-full',
-      flagged ? 'before:bg-warning' : done ? 'before:bg-success' : rejected ? 'opacity-55 before:bg-muted-foreground/40' : 'before:bg-primary/45',
+      'relative overflow-hidden rounded-lg border border-l-[3px] bg-background transition-opacity',
+      flagged ? 'border-l-[#c9a400] dark:border-l-mark' : done ? 'border-l-primary' : rejected ? 'border-l-outline/50 opacity-55' : 'border-l-primary/35',
     )}>
+      <ReviewFlags reasons={item.review_reasons} needsReview={item.needs_review} status={item.review_status} />
+      <div className="px-4 pb-4 pt-3.5 sm:px-5">
+      <div className="eyebrow mb-1.5 flex items-center gap-1.5 text-muted-foreground">
+        {done ? <><BadgeCheck className="size-3.5 text-primary" /><span className="text-primary">Approved {item.type.replace('_', ' ')}</span></>
+          : rejected ? <>Rejected {item.type.replace('_', ' ')}</>
+            : <><Clock3 className="size-3.5 text-mark-foreground" /><span className="text-mark-foreground">{item.type.replace('_', ' ')} · to review</span></>}
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -49,15 +56,14 @@ export function ItemCard({ item, onJump, children, meta }: {
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <ConfidenceBadge value={item.confidence} />
-          <ReviewStatusBadge status={item.review_status} />
         </div>
       </div>
-      <ReviewFlags reasons={item.review_reasons} needsReview={item.needs_review} status={item.review_status} />
       <EvidenceList evidence={item.evidence} onJump={onJump} compact />
       <div className="mt-3 flex flex-wrap justify-end gap-1">
         <Button size="sm" variant="ghost" onClick={() => setEdit(true)}><Pencil /> Edit</Button>
         <ReviewButtons status={item.review_status} busy={review.isPending}
           onSet={(st) => review.mutate({ type: item.type, id: item.id, review_status: st })} />
+      </div>
       </div>
       {edit && <EditItemDialog item={item} onClose={() => setEdit(false)} />}
     </article>
@@ -107,5 +113,5 @@ function EditItemDialog({ item, onClose }: { item: AnyItem; onClose: () => void 
 export function StatusPill({ value }: { value: string }) {
   const v = value === 'approved' || value === 'final' || value === 'resolved' ? 'success'
     : value === 'rejected' ? 'destructive' : value === 'provisional' || value === 'under_discussion' ? 'warning' : 'secondary'
-  return <Badge variant={v} className="capitalize">{value.replace('_', ' ')}</Badge>
+  return <Badge variant={v} className="eyebrow py-[3px]">{value.replace('_', ' ')}</Badge>
 }

@@ -1,7 +1,7 @@
 import { DndContext, type DragEndEvent, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import { useMutation } from '@tanstack/react-query'
 import { addDays, endOfMonth, endOfWeek, format, isSameMonth, isToday, startOfMonth, startOfWeek } from 'date-fns'
-import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List, MessageSquare, Plus, Sparkles } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Columns3, List, MessageSquare, Play, Plus, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Page } from '@/app/layout'
@@ -11,7 +11,7 @@ import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useInvalidate, useMembers, useProjects, useTasks, useUpdateTask, useWs, type TaskFilters } from '@/lib/queries'
 import type { Member, Task } from '@/lib/types'
-import { cn, fmtDate } from '@/lib/utils'
+import { cn, fmtDate, fmtTs } from '@/lib/utils'
 import { STATUSES, TaskDrawer } from './TaskDrawer'
 
 type View = 'board' | 'list' | 'calendar'
@@ -44,10 +44,11 @@ export function TasksPage() {
   const byId = Object.fromEntries((members.data ?? []).map((m) => [m.id, m]))
 
   return (
-    <Page wide title="Tasks" description="Tasks approved from meetings, plus the ones you add yourself."
+    <Page wide title="Tasks" eyebrow="Action items · Every task tied to what was said" description="Tasks approved from meetings, plus the ones you add yourself."
       actions={<Button onClick={() => setCreating(true)}><Plus /> New task</Button>}>
-      <div className="mb-6 flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg border bg-card p-0.5" role="tablist" aria-label="View">
+      {tasks.data && tasks.data.length > 0 && <Stats tasks={tasks.data} />}
+      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 shadow-sm">
+        <div className="inline-flex rounded-lg border bg-secondary p-0.5" role="tablist" aria-label="View">
           {([['board', Columns3, 'Board'], ['list', List, 'List'], ['calendar', CalendarDays, 'Calendar']] as const).map(([v, Icon, l]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => set('view', v === 'board' ? null : v)}
               className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer', view === v ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground')}>
@@ -94,20 +95,63 @@ export function TasksPage() {
   )
 }
 
+function Stats({ tasks }: { tasks: Task[] }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const open = tasks.filter((t) => t.status !== 'done')
+  const overdue = open.filter((t) => t.due_date && t.due_date < today).length
+  const blocked = tasks.filter((t) => t.status === 'blocked').length
+  const fromMeetings = tasks.filter((t) => t.source === 'ai').length
+  const done = tasks.length - open.length
+  const tiles: { label: string; value: React.ReactNode; note: string; tone?: 'mark' | 'danger' }[] = [
+    { label: 'Open tasks', value: open.length, note: `${tasks.length} in total` },
+    { label: 'Overdue', value: overdue, note: overdue ? 'Past their due date' : 'Nothing late', tone: overdue ? 'mark' : undefined },
+    { label: 'Blocked', value: blocked, note: blocked ? 'Need unblocking' : 'Nothing blocked', tone: blocked ? 'danger' : undefined },
+    { label: 'From meetings', value: fromMeetings, note: 'Linked to a quote' },
+    { label: 'Done', value: tasks.length ? `${Math.round((done / tasks.length) * 100)}%` : '0%', note: `${done} completed` },
+  ]
+  return (
+    <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      {tiles.map((t) => (
+        <div key={t.label} className={cn('rounded-xl border bg-card px-4 py-3 shadow-sm', t.tone === 'mark' && 'border-transparent bg-mark dark:bg-mark/20', t.tone === 'danger' && 'border-destructive/30 bg-destructive/[0.06]')}>
+          <div className={cn('eyebrow', t.tone === 'mark' ? 'text-mark-foreground' : t.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground')}>{t.label}</div>
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <span className={cn('text-[28px] font-bold tabular-nums tracking-[-0.02em]', t.tone === 'mark' && 'text-mark-foreground', t.tone === 'danger' && 'text-destructive')}>{t.value}</span>
+            <span className={cn('truncate text-xs', t.tone === 'mark' ? 'font-semibold text-mark-foreground' : 'text-muted-foreground')}>{t.note}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () => void }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: t.id })
   const overdue = t.due_date && t.status !== 'done' && t.due_date < new Date().toISOString().slice(0, 10)
+  const quote = t.evidence?.[0]
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
-      className={cn('cursor-grab rounded-lg border bg-card p-3 transition-[border-color,box-shadow] hover:border-foreground/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing', isDragging && 'z-10 rotate-1 shadow-[0_16px_32px_-12px_rgb(8_20_16/0.4)]')}>
-      <p className="text-sm font-semibold leading-snug">{t.title}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      className={cn('cursor-grab rounded-lg border border-l-[3px] bg-card p-3 shadow-sm transition-[border-color,box-shadow] hover:border-outline/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
+        t.priority === 'critical' ? 'border-l-destructive' : t.priority === 'high' ? 'border-l-[#c9a400] dark:border-l-mark' : 'border-l-primary/40',
+        isDragging && 'z-10 rotate-1 shadow-[0_16px_32px_-12px_rgb(8_20_16/0.4)]')}>
+      <div className="mb-1.5 flex items-center gap-1.5">
         <PriorityBadge priority={t.priority} source={t.priority_source} />
-        {t.due_date && <span className={cn('text-xs font-medium tabular-nums', overdue ? 'text-destructive' : 'text-muted-foreground')}>{overdue ? 'Late, ' : ''}{fmtDate(t.due_date)}</span>}
-        {t.source === 'ai' && <Sparkles className="size-3 text-primary" aria-label="From a meeting" />}
+        {t.source === 'ai' && <span className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-primary"><Sparkles className="size-3" />From a meeting</span>}
+      </div>
+      <p className="text-[15px] font-semibold leading-snug">{t.title}</p>
+      {quote && (
+        <div className="mt-2 rounded-md border-l-2 border-mark bg-secondary px-2.5 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-primary">
+            <span className="truncate">{t.meeting_title ?? 'Meeting'}</span>
+            <span className="timecode flex items-center gap-0.5"><Play className="size-2.5" />{fmtTs(quote.start_ms)}</span>
+          </div>
+          <p dir="auto" className="speech mt-0.5 line-clamp-3 text-start text-[14px] italic leading-snug">“<span className="mark">{quote.quote}</span>”</p>
+        </div>
+      )}
+      <div className="mt-2.5 flex items-center gap-2 border-t pt-2.5">
+        {member ? <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium"><Avatar name={member.display_name} />{member.display_name}</span> : <span className="text-xs text-muted-foreground">No owner</span>}
         {!!t.comment_count && <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground"><MessageSquare className="size-3" />{t.comment_count}</span>}
-        <span className="ml-auto">{member ? <Avatar name={member.display_name} /> : <span className="text-xs text-muted-foreground">No owner</span>}</span>
+        {t.due_date && <span className={cn('ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums', overdue ? 'text-destructive' : 'text-muted-foreground')}><CalendarDays className="size-3.5" />{overdue ? 'Late · ' : ''}{fmtDate(t.due_date)}</span>}
       </div>
     </div>
   )
@@ -116,9 +160,9 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
 function Column({ status, label, children, count }: { status: string; label: string; children: React.ReactNode; count: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   return (
-    <div ref={setNodeRef} className={cn('flex min-h-72 w-[18rem] shrink-0 flex-col rounded-xl bg-sidebar p-2 transition-shadow', isOver && 'ring-2 ring-primary/50')}>
+    <div ref={setNodeRef} className={cn('flex min-h-72 w-[19rem] shrink-0 flex-col rounded-xl border border-border bg-secondary p-2 transition-shadow', isOver && 'ring-2 ring-primary/50')}>
       <div className="mb-2 flex items-center gap-2 px-1.5 pt-1 text-sm font-semibold">
-        <span className={cn('size-2 rounded-full', STATUS_DOT[status])} aria-hidden />{label}<span className="ml-auto text-sm font-medium tabular-nums text-muted-foreground">{count}</span>
+        <span className={cn('size-2 rounded-full', STATUS_DOT[status])} aria-hidden />{label}<span className="rounded-full bg-card px-2 text-xs font-semibold tabular-nums text-muted-foreground ring-1 ring-border">{count}</span>
       </div>
       <div className="flex-1 space-y-2">{children}</div>
     </div>
@@ -153,14 +197,14 @@ function ListView({ tasks, members, onOpen }: { tasks: Task[]; members: Record<s
   const update = useUpdateTask()
   const sorted = [...tasks].sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999'))
   return (
-    <Card className="overflow-x-auto">
+    <Card className="overflow-x-auto shadow-sm">
       <table className="w-full min-w-[760px] text-sm">
-        <thead className="border-b bg-muted/40 text-left text-[13px] text-muted-foreground">
-          <tr>{['Task', 'Assignee', 'Due', 'Priority', 'Status', 'Source'].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
+        <thead className="border-b bg-secondary text-left text-muted-foreground">
+          <tr>{['Task', 'Assignee', 'Due', 'Priority', 'Status', 'Source'].map((h) => <th key={h} className="eyebrow px-4 py-3">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y">
           {sorted.map((t) => (
-            <tr key={t.id} className="hover:bg-accent/50">
+            <tr key={t.id} className="hover:bg-secondary">
               <td className="px-4 py-2.5"><button className="text-left font-semibold hover:text-primary cursor-pointer" onClick={() => onOpen(t.id)}>{t.title}</button></td>
               <td className="px-4 py-2.5">{members[t.assignee_member_id ?? '']?.display_name ?? <span className="text-muted-foreground">Unassigned</span>}</td>
               <td className="px-4 py-2.5 text-muted-foreground">{fmtDate(t.due_date)}</td>
@@ -195,7 +239,7 @@ function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) =
         <Button size="sm" variant="ghost" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>
       </div>
       <Card className="grid min-w-[700px] grid-cols-7 overflow-hidden">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="border-b bg-muted/40 px-2 py-2 text-[13px] font-semibold text-muted-foreground">{d}</div>)}
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="eyebrow border-b bg-secondary px-2 py-2.5 text-muted-foreground">{d}</div>)}
         {days.map((d) => {
           const key = format(d, 'yyyy-MM-dd')
           const due = tasks.filter((t) => t.due_date === key)

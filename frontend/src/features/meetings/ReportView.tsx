@@ -1,3 +1,4 @@
+import { CircleCheckBig, ListOrdered, Target } from 'lucide-react'
 import { useState } from 'react'
 import { EvidenceList, PriorityBadge } from '@/components/items'
 import { Avatar, Badge } from '@/components/ui/core'
@@ -14,13 +15,13 @@ function Section({ n, title, count, children, hidden }: {
 }) {
   if (hidden) return null
   return (
-    <section id={`s${n}`} className="scroll-mt-24">
-      <h3 className="mb-4 flex items-baseline gap-3 border-b pb-2.5">
-        <span className="w-6 text-sm font-semibold tabular-nums text-muted-foreground">{n}</span>
-        <span className="text-lg font-bold tracking-[-0.01em]">{title}</span>
-        {count !== undefined && <span className="text-sm font-medium tabular-nums text-muted-foreground">{count}</span>}
+    <section id={`s${n}`} className="scroll-mt-40 rounded-xl border bg-card p-5 shadow-sm sm:p-7">
+      <h3 className="mb-5 flex items-baseline gap-3">
+        <span className="text-[26px] font-light leading-none tabular-nums text-outline">{String(n).padStart(2, '0')}</span>
+        <span className="border-b-2 border-primary pb-1 text-[20px] font-semibold leading-tight tracking-[-0.015em]">{title}</span>
+        {count !== undefined && <span className="eyebrow ml-auto text-muted-foreground">{count} {count === 1 ? 'item' : 'items'}</span>}
       </h3>
-      <div className="sm:pl-9">{children}</div>
+      <div>{children}</div>
     </section>
   )
 }
@@ -49,22 +50,25 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
     .flatMap((i) => i.evidence.map((e) => ({ e, i: i as AnyItem })))
     .sort((a, b) => a.e.start_ms - b.e.start_ms)
   const s = items.summary
+  const everything = [...items.key_points, ...items.decisions, ...items.ideas, ...items.features, ...items.issues, ...items.questions, ...items.tasks]
+  const reviewable = everything.length
+  const reviewed = everything.filter((i) => i.review_status !== 'pending').length
 
   const counts: (number | null)[] = [null, null, keep(items.key_points).length, finalDecisions.length, keep(items.ideas).length, features.length, issues.length, tasks.length,
     Object.keys(assignments).length, deadlines.length, answered.length, pending.length, followUps.length, allRefs.length]
   const card = (i: AnyItem, meta?: React.ReactNode, extra?: React.ReactNode) => <ItemCard key={i.id} item={i} onJump={onJump} meta={meta}>{extra}</ItemCard>
 
   return (
-    <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_220px]">
-      <div className="min-w-0 space-y-12">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="min-w-0 space-y-5">
         <Section n={1} title="Meeting overview">
-          <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-[auto_auto_auto_1fr]">
-            <div><dt className="text-muted-foreground">Date</dt><dd className="mt-0.5 font-semibold">{fmtDate(meeting.scheduled_at ?? meeting.started_at ?? meeting.created_at, true)}</dd></div>
-            <div><dt className="text-muted-foreground">Length</dt><dd className="mt-0.5 font-semibold">{fmtDuration(meeting.duration_s)}</dd></div>
-            <div><dt className="text-muted-foreground">Timezone</dt><dd className="mt-0.5 font-semibold">{meeting.timezone}</dd></div>
-            <div>
-              <dt className="text-muted-foreground">Participants</dt>
-              <dd className="mt-1 flex flex-wrap gap-x-3 gap-y-1.5">
+          <dl className="grid gap-2.5 text-sm sm:grid-cols-3">
+            <div className="rounded-lg border border-border bg-secondary px-3.5 py-3"><dt className="eyebrow text-muted-foreground">Date</dt><dd className="mt-1 font-semibold">{fmtDate(meeting.scheduled_at ?? meeting.started_at ?? meeting.created_at, true)}</dd></div>
+            <div className="rounded-lg border border-border bg-secondary px-3.5 py-3"><dt className="eyebrow text-muted-foreground">Length</dt><dd className="mt-1 font-semibold">{fmtDuration(meeting.duration_s)}</dd></div>
+            <div className="rounded-lg border border-border bg-secondary px-3.5 py-3"><dt className="eyebrow text-muted-foreground">Timezone</dt><dd className="mt-1 font-semibold">{meeting.timezone}</dd></div>
+            <div className="rounded-lg border border-border bg-secondary px-3.5 py-3 sm:col-span-3">
+              <dt className="eyebrow flex justify-between text-muted-foreground">Participants<span>{meeting.participants.length}</span></dt>
+              <dd className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
                 {meeting.participants.map((p) => <span key={p.id} className="inline-flex items-center gap-1.5 font-medium"><Avatar name={p.display_name} />{p.display_name}</span>)}
                 {!meeting.participants.length && <span className="text-muted-foreground">None listed</span>}
               </dd>
@@ -74,12 +78,12 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
 
         <Section n={2} title="Executive summary">
           {s ? (
-            <div className="max-w-[68ch] space-y-5">
-              <p className="text-[17px] leading-[1.65]">{s.executive_summary}</p>
+            <div className="max-w-[72ch] space-y-5">
+              <p className="text-[16px] leading-[1.7]">{s.executive_summary}</p>
               {(s.objectives.length > 0 || s.outcomes.length > 0) && (
-                <div className="grid gap-6 sm:grid-cols-2">
-                  {s.objectives.length > 0 && <div><h4 className="mb-1.5 text-sm font-semibold">Objectives</h4><ul className="list-disc space-y-1 pl-4 text-sm text-muted-foreground marker:text-primary">{s.objectives.map((o) => <li key={o}>{o}</li>)}</ul></div>}
-                  {s.outcomes.length > 0 && <div><h4 className="mb-1.5 text-sm font-semibold">Outcomes</h4><ul className="list-disc space-y-1 pl-4 text-sm text-muted-foreground marker:text-primary">{s.outcomes.map((o) => <li key={o}>{o}</li>)}</ul></div>}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {s.objectives.length > 0 && <div className="rounded-lg border border-border bg-secondary p-4"><h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><Target className="size-4 text-primary" />Objectives</h4><ul className="list-disc space-y-1.5 pl-4 text-sm text-muted-foreground marker:text-primary">{s.objectives.map((o) => <li key={o}>{o}</li>)}</ul></div>}
+                  {s.outcomes.length > 0 && <div className="rounded-lg border border-border bg-secondary p-4"><h4 className="mb-2 flex items-center gap-2 text-sm font-semibold"><CircleCheckBig className="size-4 text-primary" />Outcomes</h4><ul className="list-disc space-y-1.5 pl-4 text-sm text-muted-foreground marker:text-primary">{s.outcomes.map((o) => <li key={o}>{o}</li>)}</ul></div>}
                 </div>
               )}
               {s.overall_status && <p className="text-sm"><span className="font-semibold">Where things stand:</span> <span className="text-muted-foreground">{s.overall_status}</span></p>}
@@ -139,7 +143,7 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
               {Object.entries(assignments).sort(([a], [b]) => (a === 'Unassigned' ? 1 : b === 'Unassigned' ? -1 : a.localeCompare(b))).map(([who, ts]) => (
                 <div key={who}>
                   <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold">{who !== 'Unassigned' && <Avatar name={who} />}{who}<span className="font-medium tabular-nums text-muted-foreground">{ts.length}</span></div>
-                  <ul className="space-y-1 border-l pl-4 text-sm text-muted-foreground">{ts.map((t) => <li key={t.id}>{t.title}</li>)}</ul>
+                  <ul className="space-y-1 border-l-2 border-primary/30 pl-4 text-sm text-muted-foreground">{ts.map((t) => <li key={t.id}>{t.title}</li>)}</ul>
                 </div>
               ))}
             </div>
@@ -148,7 +152,7 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
 
         <Section n={10} title="Deadlines & important dates" count={deadlines.length} hidden={!deadlines.length}>
           {deadlines.length === 0 ? <None text="No deadlines mentioned." /> : (
-            <ul className="divide-y rounded-xl border bg-card">
+            <ul className="divide-y overflow-hidden rounded-lg border bg-background">
               {deadlines.map((t) => (
                 <li key={t.id} className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-[1fr_auto] sm:items-center sm:gap-4">
                   <span className="font-medium">{t.title}</span>
@@ -177,11 +181,11 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
 
         <Section n={14} title="References & timestamps" count={allRefs.length} hidden={!allRefs.length}>
           {allRefs.length === 0 ? <None /> : (
-            <ol className="divide-y rounded-xl border bg-card">
+            <ol className="divide-y overflow-hidden rounded-lg border bg-background">
               {allRefs.map(({ e, i }, k) => (
                 <li key={k}>
                   <button type="button" onClick={() => onJump(e)} className="grid w-full grid-cols-[3.5rem_1fr] items-baseline gap-3 px-4 py-2.5 text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:grid-cols-[3.5rem_1fr_auto] cursor-pointer">
-                    <span className="timecode text-xs text-primary">{fmtTs(e.start_ms)}</span>
+                    <span className="timecode w-fit rounded-[3px] border border-border bg-card px-1.5 py-px text-xs text-primary">{fmtTs(e.start_ms)}</span>
                     <span className="min-w-0 text-sm"><span className="mr-1.5 text-xs font-semibold text-muted-foreground">{e.speaker}</span><span className="speech italic">{e.quote}</span></span>
                     <span className="col-start-2 text-xs capitalize text-muted-foreground sm:col-start-auto">{i.type.replace('_', ' ')}</span>
                   </button>
@@ -192,28 +196,36 @@ export function ReportView({ meeting, items, onJump }: { meeting: Meeting; items
         </Section>
       </div>
 
-      <nav className="sticky top-24 hidden h-fit text-sm xl:block" aria-label="Report sections">
-        <p className="mb-2 px-2 font-semibold">In this report</p>
-        <ol className="space-y-px">
-          {SECTIONS.map((t, i) => {
-            const c = counts[i]
-            return (
-              <li key={t}>
-                {c === 0 ? (
-                  <span className="flex items-baseline gap-2 px-2 py-1 text-muted-foreground/60"><span className="w-4 text-xs tabular-nums">{i + 1}</span>{t}<span className="ml-auto text-xs">none</span></span>
-                ) : (
-                  <a href={`#s${i + 1}`} className="flex items-baseline gap-2 rounded-md px-2 py-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <span className="w-4 text-xs tabular-nums">{i + 1}</span>{t}{c != null && <span className="ml-auto text-xs tabular-nums">{c}</span>}
-                  </a>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-        <label className="mt-4 flex cursor-pointer items-center gap-2 px-2 text-muted-foreground">
-          <input type="checkbox" className="accent-[var(--primary)]" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Show rejected items
-        </label>
-      </nav>
+      <aside className="sticky top-40 hidden h-fit space-y-3 xl:block">
+        <nav className="rounded-xl border bg-card p-3 text-sm shadow-sm" aria-label="Report sections">
+          <p className="mb-2 flex items-center justify-between px-2 pt-1 font-semibold"><span className="flex items-center gap-2"><ListOrdered className="size-4 text-muted-foreground" />In this report</span><span className="eyebrow text-muted-foreground">Jump to</span></p>
+          <ol className="space-y-px">
+            {SECTIONS.map((t, i) => {
+              const c = counts[i]
+              const num = <span className="w-5 text-xs tabular-nums text-outline">{String(i + 1).padStart(2, '0')}</span>
+              return (
+                <li key={t}>
+                  {c === 0 ? (
+                    <span className="flex items-center gap-2 px-2 py-1.5 text-muted-foreground/55">{num}{t}<span className="ml-auto text-xs">none</span></span>
+                  ) : (
+                    <a href={`#s${i + 1}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                      {num}{t}{c != null && <span className="ml-auto rounded-[3px] bg-muted px-1.5 text-xs font-semibold tabular-nums">{c}</span>}
+                    </a>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
+        </nav>
+        <div className="rounded-xl border bg-card p-4 text-sm shadow-sm">
+          <div className="flex items-center justify-between font-semibold"><span>Review progress</span><span className="tabular-nums text-primary">{reviewable ? Math.round((reviewed / reviewable) * 100) : 100}%</span></div>
+          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${reviewable ? (reviewed / reviewable) * 100 : 100}%` }} /></div>
+          <div className="mt-2 flex justify-between text-xs text-muted-foreground"><span>{reviewed} of {reviewable} reviewed</span>{reviewable - reviewed > 0 && <span className="font-semibold text-mark-foreground">{reviewable - reviewed} waiting</span>}</div>
+          <label className="mt-4 flex cursor-pointer items-center gap-2 border-t pt-3 text-muted-foreground">
+            <input type="checkbox" className="accent-[var(--primary)]" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> Show rejected items
+          </label>
+        </div>
+      </aside>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { api } from '@/lib/api'
 import { onError, useBulkReview, useInvalidate, useItems, useMeeting, useWs } from '@/lib/queries'
 import type { EvidenceItem, MeetingItems } from '@/lib/types'
+import { useCrumb } from '@/lib/store'
 import { cn, fmtDate, fmtDuration } from '@/lib/utils'
 import { CapturePanel } from './CapturePanel'
 import { BotStatusCard } from './NotetakerBot'
@@ -37,6 +38,9 @@ export function MeetingDetailPage() {
   const transcriptRef = useRef<TranscriptHandle>(null)
   const [highlight, setHighlight] = useState<string | null>(null)
   const tab = params.get('tab') === 'transcript' ? 'transcript' : 'report'
+
+  const setCrumb = useCrumb((s) => s.setCrumb)
+  useEffect(() => { setCrumb(meeting.data?.title ?? null); return () => setCrumb(null) }, [meeting.data?.title, setCrumb])
 
   const prevStatus = useRef(meeting.data?.status)
   useEffect(() => {
@@ -92,17 +96,17 @@ export function MeetingDetailPage() {
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] sm:text-[30px]">{m.title}</h1>
+            <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] sm:text-[32px]">{m.title}</h1>
             <MeetingStatusBadge status={m.status} stage={m.processing_stage} />
           </div>
-          <dl className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border bg-secondary px-3.5 py-2 text-sm text-muted-foreground">
             <div className="flex items-center gap-1.5"><dt className="sr-only">Date</dt><CalendarDays className="size-4" /><dd>{fmtDate(when, true)}</dd></div>
             <div className="flex items-center gap-1.5"><dt className="sr-only">Length</dt><Clock className="size-4" /><dd>{m.duration_s ? fmtDuration(m.duration_s) : 'Not recorded yet'}</dd></div>
             <div className="flex items-center gap-2">
               <dt className="sr-only">Participants</dt>
               {m.participants.length ? (
                 <dd className="flex items-center gap-2">
-                  <span className="flex -space-x-1.5">{m.participants.slice(0, 5).map((p) => <Avatar key={p.id} name={p.display_name} className="ring-2 ring-background" />)}</span>
+                  <span className="flex -space-x-1.5">{m.participants.slice(0, 5).map((p) => <Avatar key={p.id} name={p.display_name} className="ring-2 ring-secondary" />)}</span>
                   <span className="max-w-[22rem] truncate">{m.participants.map((p) => p.display_name).join(', ')}</span>
                 </dd>
               ) : <dd>No participants yet</dd>}
@@ -139,8 +143,9 @@ export function MeetingDetailPage() {
       )}
 
       {(m.status === 'processing' || (m.status === 'recording' && !botActive)) && (
-        <section className="rounded-xl border bg-card p-5 sm:p-6" aria-live="polite">
-          <p className="text-lg font-semibold">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
+        <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-7" aria-live="polite">
+          <div className="eyebrow mb-2 flex items-center gap-2 text-primary"><span className="live-dot size-1.5 rounded-full bg-primary" />Processing</div>
+          <p className="text-[20px] font-semibold tracking-[-0.015em]">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
           <p className="mt-1 text-sm text-muted-foreground">You can leave this page. Processing carries on in the background and the report opens here when it's ready.</p>
           <ol className="mt-6 grid gap-4 sm:grid-cols-4">
             {STAGES.map((st, idx) => {
@@ -148,7 +153,7 @@ export function MeetingDetailPage() {
               const pct = idx < cur ? 100 : idx === cur ? Math.max(5, m.processing_progress * 100) : 0
               return (
                 <li key={st}>
-                  <div className="h-1 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
                   <div className={cn('mt-2 flex items-center gap-1.5 text-sm', idx <= cur ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
                     {idx < cur && <Check className="size-3.5 text-primary" />}{stageLabel(st)}
                   </div>
@@ -166,7 +171,7 @@ export function MeetingDetailPage() {
             <TabsTrigger value="transcript"><ScrollText className="size-4" /> Transcript</TabsTrigger>
           </TabsList>
           {pending.length > 0 && tab === 'report' && (
-            <div className="sticky top-3 z-20 mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-[0_8px_24px_-16px_rgb(8_20_16/0.4)] backdrop-blur sm:px-5">
+            <div className="sticky top-3 z-20 mb-8 flex lg:top-[4.25rem] flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-[0_8px_24px_-16px_rgb(8_20_16/0.4)] backdrop-blur sm:px-5">
               <p className="text-sm">
                 <span className="mark font-semibold">{pending.length} {pending.length === 1 ? 'item' : 'items'} to review</span>
                 {flagged > 0 && <span className="ml-2 text-muted-foreground">{flagged} flagged for a closer look</span>}

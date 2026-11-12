@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
-import { Check, Pencil, Search, Sparkles, X } from 'lucide-react'
+import { Check, Pencil, Play, Search, Sparkles, Users, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { Badge, Button, Card, EmptyState, Input, NativeSelect, Skeleton, Textarea } from '@/components/ui/core'
+import { Avatar, Button, Card, EmptyState, Input, NativeSelect, Skeleton, StatusPill, Textarea } from '@/components/ui/core'
 import { Tooltip } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useInvalidate, useTranscript, useWs } from '@/lib/queries'
@@ -66,6 +66,19 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
   if (!tr.data?.segments.length) return <EmptyState title="No transcript yet" description="The transcript appears here once the recording has been processed." />
 
   const segments = tr.data.segments.filter((s) => !q || s.text.toLowerCase().includes(q.toLowerCase()))
+  const turns = segments.reduce<Segment[][]>((acc, seg) => {
+    const cur = acc[acc.length - 1]
+    if (!q && cur && cur[0]!.speaker_id === seg.speaker_id) cur.push(seg)
+    else acc.push([seg])
+    return acc
+  }, [])
+  const talk = tr.data.segments.reduce<Record<string, number>>((acc, seg) => {
+    const k = seg.speaker_id ?? ''
+    acc[k] = (acc[k] ?? 0) + Math.max(0, seg.end_ms - seg.start_ms)
+    return acc
+  }, {})
+  const talkTotal = Object.values(talk).reduce((a, b) => a + b, 0) || 1
+  const seek = (ms: number) => { if (audio.current) { audio.current.currentTime = ms / 1000; audio.current.play().catch(() => undefined) } }
   const onTime = () => {
     const t = (audio.current?.currentTime ?? 0) * 1000
     const i = tr.data!.segments.findIndex((s) => t >= s.start_ms && t < s.end_ms)
@@ -73,65 +86,73 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <Card className="flex min-h-0 flex-col overflow-hidden">
-        <div className="flex items-center gap-2 border-b px-4 py-2">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <Card className="flex min-h-0 flex-col overflow-hidden shadow-sm">
+        <div className="flex items-center gap-2 border-b px-4 py-2.5">
           <Search className="size-4 shrink-0 text-muted-foreground" />
           <Input className="h-9 border-0 bg-transparent px-1 focus-visible:ring-0" aria-label="Search the transcript" placeholder="Search what was said" value={q} onChange={(e) => setQ(e.target.value)} />
-          {q && <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{segments.length} {segments.length === 1 ? 'match' : 'matches'}</span>}
+          {q && <span className="shrink-0 rounded-[3px] bg-mark px-1.5 py-px text-xs font-semibold tabular-nums text-mark-foreground dark:bg-mark/25">{segments.length} {segments.length === 1 ? 'match' : 'matches'}</span>}
         </div>
         {tr.data.has_audio && (
-          <div className="border-b bg-muted/40 px-4 py-3">
+          <div className="border-b bg-card px-4 py-3">
             <audio ref={audio} controls preload="metadata" className="h-9 w-full" onTimeUpdate={onTime}
               src={`/api/v1/workspaces/${ws}/meetings/${meeting.id}/audio`} />
           </div>
         )}
-        <div ref={container} className="max-h-[68vh] overflow-y-auto px-2 py-3 scrollbar-thin sm:px-3">
-          {segments.map((s: Segment, i) => {
-            const prev = segments[i - 1]
-            const sameSpeaker = prev && prev.speaker_id === s.speaker_id && !q
+        <div ref={container} className="max-h-[70vh] space-y-3 overflow-y-auto bg-secondary p-3 scrollbar-thin sm:p-4">
+          {turns.map((turn) => {
+            const first = turn[0]!
+            const last = turn[turn.length - 1]!
+            const name = speakerName(speakers[first.speaker_id ?? ''])
+            const live = turn.some((s) => s.idx === playingIdx)
             return (
-              <div key={s.id} data-seg={s.id}
-                className={cn('group relative rounded-lg px-3 py-1 transition-colors',
-                  playingIdx === s.idx && 'bg-accent/70 before:absolute before:inset-y-1 before:left-0 before:w-[3px] before:rounded-r-full before:bg-primary')}>
-                {!sameSpeaker && (
-                  <div className="mb-0.5 mt-3 flex items-center gap-2 pl-[3.75rem] text-sm">
-                    <span className={cn('font-bold', colorOf(s.speaker_id))}>{speakerName(speakers[s.speaker_id ?? ''])}</span>
-                  </div>
-                )}
-                <div className="flex gap-3">
-                  <button type="button" className="timecode w-12 shrink-0 self-start rounded pt-[5px] text-left text-xs text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
-                    onClick={() => { if (audio.current) { audio.current.currentTime = s.start_ms / 1000; audio.current.play().catch(() => undefined) } }}
-                    title={`${s.idx + 1 > 0 ? `S${String(s.idx + 1).padStart(4, '0')}` : ''}`}>
-                    {fmtTs(s.start_ms)}
+              <article key={first.id} className={cn('rounded-lg border bg-card p-4 transition-colors', live ? 'border-primary ring-1 ring-primary' : 'border-border')}>
+                <header className="mb-2 flex items-center gap-2.5">
+                  <Avatar name={name} className="size-7" />
+                  <span className={cn('text-sm font-bold', colorOf(first.speaker_id))}>{name}</span>
+                  {live && <span className="eyebrow rounded-[3px] bg-primary px-1.5 py-px text-primary-foreground">Speaking</span>}
+                  <button type="button" onClick={() => seek(first.start_ms)}
+                    className="timecode ml-auto inline-flex items-center gap-1 rounded-[3px] border border-border bg-secondary px-1.5 py-0.5 text-xs text-muted-foreground hover:border-primary/40 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer">
+                    <Play className="size-3" />{fmtTs(first.start_ms)} – {fmtTs(last.end_ms)}
                   </button>
-                  {editing === s.id ? (
-                    <div className="flex-1 space-y-2">
-                      <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="speech min-h-16 text-base" autoFocus aria-label="Corrected text" />
-                      <div className="flex gap-1">
-                        <Button size="sm" onClick={() => updateSegment.mutate({ id: s.id, text: draft })} loading={updateSegment.isPending}><Check /> Save</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X /></Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="speech flex-1 text-[16.5px] leading-[1.6]">
-                      <span className={cn(active === s.id && 'mark')}>{s.text}</span>
-                      {s.edited && <span className="ml-1.5 font-sans text-xs text-muted-foreground">edited</span>}
-                      <button type="button" onClick={() => { setEditing(s.id); setDraft(s.text) }}
-                        className="ml-1.5 inline-flex rounded align-middle text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer" aria-label="Correct this line">
-                        <Pencil className="size-3" />
+                </header>
+                <div className="space-y-0.5 border-l-2 border-border pl-3">
+                  {turn.map((s) => (
+                    <div key={s.id} data-seg={s.id} className={cn('group relative -ml-3 flex gap-2 rounded-r-md py-0.5 pl-3 transition-colors', playingIdx === s.idx && 'bg-accent')}>
+                      <button type="button" className="timecode w-10 shrink-0 self-start pt-[5px] text-left text-[11px] text-outline opacity-70 hover:text-primary hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                        onClick={() => seek(s.start_ms)}>
+                        {fmtTs(s.start_ms)}
                       </button>
-                    </p>
-                  )}
+                      {editing === s.id ? (
+                        <div className="flex-1 space-y-2">
+                          <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} className="speech min-h-16 text-base" autoFocus aria-label="Corrected text" />
+                          <div className="flex gap-1">
+                            <Button size="sm" onClick={() => updateSegment.mutate({ id: s.id, text: draft })} loading={updateSegment.isPending}><Check /> Save</Button>
+                            <Button size="sm" variant="ghost" onClick={() => setEditing(null)}><X /></Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <p dir="auto" className="speech flex-1 text-start text-[16.5px] leading-[1.6]">
+                          <span className={cn(active === s.id && 'mark')}>{s.text}</span>
+                          {s.edited && <span className="ml-1.5 font-sans text-xs text-muted-foreground">edited</span>}
+                          <button type="button" onClick={() => { setEditing(s.id); setDraft(s.text) }}
+                            className="ml-1.5 inline-flex rounded align-middle text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 cursor-pointer" aria-label="Correct this line">
+                            <Pencil className="size-3" />
+                          </button>
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
-              </div>
+              </article>
             )
           })}
+          {segments.length > 0 && <p className="eyebrow py-2 text-center text-muted-foreground">End of transcript · {tr.data.segments.length} lines</p>}
         </div>
       </Card>
 
-      <Card className="h-fit p-5 lg:sticky lg:top-4">
-        <h3 className="text-[15px] font-semibold">Who is speaking</h3>
+      <Card className="h-fit p-5 shadow-sm lg:sticky lg:top-[4.5rem]">
+        <h3 className="flex items-center gap-2 text-[15px] font-semibold"><Users className="size-4 text-muted-foreground" />Who is speaking</h3>
         <p className="mb-4 mt-1 text-sm text-muted-foreground">Match each voice to a participant. Re-run the AI analysis afterwards so the report uses the right names.</p>
         <div className="space-y-5">
           {tr.data.speakers.map((sp) => {
@@ -140,7 +161,11 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
               <div key={sp.id} className="space-y-1.5">
                 <div className="flex items-center justify-between text-sm">
                   <span className={cn('font-bold', colorOf(sp.id))}>{sp.label === 'UNKNOWN' ? 'Unknown Speaker' : sp.label.replace('SPEAKER_', 'Speaker ')}</span>
-                  {sp.confirmed ? <Badge variant="success"><Check />Confirmed</Badge> : <Badge variant="outline">Not confirmed</Badge>}
+                  {sp.confirmed ? <StatusPill tone="success">Confirmed</StatusPill> : <StatusPill>Not confirmed</StatusPill>}
+                </div>
+                <div className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${((talk[sp.id] ?? 0) / talkTotal) * 100}%` }} /></div>
+                  <span className="w-20 text-right">{fmtTs(talk[sp.id] ?? 0)} · {Math.round(((talk[sp.id] ?? 0) / talkTotal) * 100)}%</span>
                 </div>
                 <NativeSelect value={sp.participant_id ?? ''} className="h-9 text-sm" aria-label="Participant for this voice"
                   onChange={(e) => updateSpeaker.mutate({ id: sp.id, participant_id: e.target.value || null })}>

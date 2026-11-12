@@ -26,3 +26,9 @@ export function applyTheme(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
   document.documentElement.classList.toggle('dark', dark)
 }
+
+/** The last breadcrumb in the top bar, set by pages whose title comes from data (a meeting's name). */
+export const useCrumb = create<{ crumb: string | null; setCrumb: (c: string | null) => void }>()((set) => ({
+  crumb: null,
+  setCrumb: (crumb) => set({ crumb }),
+}))

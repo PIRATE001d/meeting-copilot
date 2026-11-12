@@ -15,6 +15,14 @@ const EXAMPLE = `[00:00:05] Ahmed: We need to implement authentication.
 [00:00:20] Ahmed: Agreed. Let's include Google authentication in the next release.
 [00:00:28] Youssef: I can handle the backend.`
 
+const CHANNELS = [
+  { value: 'bot', icon: Bot, label: 'Send notetaker', sub: 'Google Meet' },
+  { value: 'call', icon: MonitorSpeaker, label: 'Record a tab', sub: 'Browser' },
+  { value: 'room', icon: Users, label: 'In the room', sub: 'Microphone' },
+  { value: 'upload', icon: UploadCloud, label: 'Upload', sub: 'Audio / video' },
+  { value: 'text', icon: FileText, label: 'Paste text', sub: 'Transcript' },
+] as const
+
 export function CapturePanel({ meeting, onStarted }: { meeting: Meeting; onStarted: () => void }) {
   const meetingId = meeting.id
   const ws = useWs()
@@ -52,23 +60,27 @@ export function CapturePanel({ meeting, onStarted }: { meeting: Meeting; onStart
   const readFile = async (f: File) => setText(await f.text())
 
   return (
-    <Card className="p-5 sm:p-6">
-      <h2 className="text-lg font-bold tracking-[-0.01em]">How do you want to capture this meeting?</h2>
-      <p className="mb-5 mt-1 text-sm text-muted-foreground">Send the notetaker into a Google Meet call, record the call or the room from this browser, or use a recording or transcript you already have.</p>
+    <Card className="p-5 shadow-sm sm:p-7">
+      <div className="eyebrow mb-2 text-primary">Capture</div>
+      <h2 className="text-[22px] font-bold tracking-[-0.02em]">How do you want to capture this meeting?</h2>
+      <p className="mb-6 mt-1.5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">Send the notetaker into a Google Meet call, record the call or the room from this browser, or use a recording or transcript you already have.</p>
       <Tabs defaultValue="bot">
-        <TabsList className="mb-6">
-          <TabsTrigger value="bot"><Bot className="size-4" /> Send notetaker</TabsTrigger>
-          <TabsTrigger value="call"><MonitorSpeaker className="size-4" /> Record a call tab</TabsTrigger>
-          <TabsTrigger value="room"><Users className="size-4" /> In the room</TabsTrigger>
-          <TabsTrigger value="upload"><UploadCloud className="size-4" /> Upload a recording</TabsTrigger>
-          <TabsTrigger value="text"><FileText className="size-4" /> Paste a transcript</TabsTrigger>
+        <TabsList className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border bg-secondary p-1 sm:grid-cols-5">
+          {CHANNELS.map(({ value, icon: Icon, label, sub }) => (
+            <TabsTrigger key={value} value={value}
+              className="mb-0 h-auto flex-col gap-1 rounded-md border-b-0 px-2 py-3 text-center data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm">
+              <Icon className="size-5" />
+              <span className="text-sm font-semibold">{label}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">{sub}</span>
+            </TabsTrigger>
+          ))}
         </TabsList>
         <TabsContent value="upload">
           <div
             onDragOver={(e) => { e.preventDefault(); setDrag(true) }}
             onDragLeave={() => setDrag(false)}
             onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) upload(f) }}
-            className={cn('flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-foreground/20 px-6 py-14 text-center transition-colors', drag && 'border-primary bg-primary/5')}
+            className={cn('flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-outline/40 bg-secondary px-6 py-14 text-center transition-colors', drag && 'border-primary bg-primary/5')}
           >
             <FileAudio className="mb-3 size-8 text-primary" />
             {progress === null ? (

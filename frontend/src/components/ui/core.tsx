@@ -9,10 +9,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: 'bg-primary text-primary-foreground hover:bg-primary/88 shadow-[inset_0_-1px_0_rgb(0_0_0/0.18)]',
+        default: 'bg-primary text-primary-foreground hover:bg-[color-mix(in_oklch,var(--primary)_82%,black)] shadow-sm',
         destructive: 'bg-destructive text-white hover:bg-destructive/90',
-        outline: 'border border-foreground/15 bg-card hover:border-foreground/30 hover:bg-accent/60',
-        secondary: 'bg-secondary hover:bg-accent',
+        outline: 'border border-border bg-card shadow-sm hover:border-outline/60 hover:bg-secondary',
+        secondary: 'border border-border bg-secondary hover:bg-accent',
         ghost: 'text-foreground/80 hover:bg-accent hover:text-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
         success: 'bg-success text-white hover:bg-success/90',
@@ -40,7 +40,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 )
 Button.displayName = 'Button'
 
-const field = 'flex w-full rounded-md border border-foreground/15 bg-card px-3 py-1.5 text-sm transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 hover:border-foreground/25 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 disabled:opacity-50'
+const field = 'flex w-full rounded-md border border-border bg-card px-3 py-1.5 text-sm transition-[border-color,box-shadow] placeholder:text-muted-foreground/80 hover:border-outline/60 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-3 focus-visible:ring-primary/20 disabled:opacity-50'
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...props }, ref) => <input ref={ref} className={cn(field, 'h-9', className)} {...props} />,
@@ -88,14 +88,14 @@ export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDi
   return <div className={cn('px-5 pb-4', className)} {...props} />
 }
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-px text-xs font-medium whitespace-nowrap [&_svg]:size-3', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded-md border px-1.5 py-px text-xs font-semibold whitespace-nowrap [&_svg]:size-3', {
   variants: {
     variant: {
       default: 'border-transparent bg-primary/12 text-primary',
-      secondary: 'border-transparent bg-secondary text-muted-foreground',
-      outline: 'border-foreground/15 text-muted-foreground',
+      secondary: 'border-border bg-muted text-muted-foreground',
+      outline: 'border-border bg-card text-muted-foreground',
       success: 'border-transparent bg-success/14 text-success',
-      warning: 'border-transparent bg-warning/15 text-[color-mix(in_oklch,var(--warning)_75%,var(--foreground))]',
+      warning: 'border-transparent bg-mark/55 text-mark-foreground dark:bg-mark/20',
       destructive: 'border-transparent bg-destructive/12 text-destructive',
     },
   },
@@ -104,6 +104,26 @@ const badgeVariants = cva('inline-flex items-center gap-1 rounded-[5px] border p
 
 export function Badge({ className, variant, ...props }: React.HTMLAttributes<HTMLSpanElement> & VariantProps<typeof badgeVariants>) {
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />
+}
+
+/** Stitch-style state pill: uppercase label with a leading dot (READY, REVIEW, DRAFT). */
+export function StatusPill({ tone = 'neutral', children, className, pulse }: {
+  tone?: 'neutral' | 'success' | 'review' | 'primary' | 'danger' | 'live'; children: React.ReactNode; className?: string; pulse?: boolean
+}) {
+  const tones = {
+    neutral: 'border-border bg-muted text-muted-foreground [--dot:var(--outline)]',
+    success: 'border-transparent bg-success/14 text-success [--dot:var(--success)]',
+    review: 'border-transparent bg-mark/60 text-mark-foreground dark:bg-mark/20 [--dot:var(--mark-foreground)]',
+    primary: 'border-transparent bg-primary/12 text-primary [--dot:var(--primary)]',
+    danger: 'border-transparent bg-destructive/12 text-destructive [--dot:var(--destructive)]',
+    live: 'border-transparent bg-live/12 text-live [--dot:var(--live)]',
+  }
+  return (
+    <span className={cn('eyebrow inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-1.5 py-[3px] [&_svg]:size-3', tones[tone], className)}>
+      <span className={cn('size-1.5 rounded-full bg-[var(--dot)]', pulse && 'live-dot')} />
+      {children}
+    </span>
+  )
 }
 
 export function Skeleton({ className }: { className?: string }) {
@@ -118,8 +138,8 @@ export function EmptyState({ icon: Icon, title, description, action, className }
   icon?: React.ComponentType<{ className?: string }>; title: string; description?: string; action?: React.ReactNode; className?: string
 }) {
   return (
-    <div className={cn('flex flex-col items-start rounded-xl border border-dashed border-foreground/20 px-6 py-8 sm:px-8', className)}>
-      {Icon && <Icon className="mb-3 size-5 text-primary" />}
+    <div className={cn('flex flex-col items-start rounded-xl border border-dashed border-outline/40 bg-card/60 px-6 py-8 sm:px-8', className)}>
+      {Icon && <span className="mb-3 flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon className="size-[18px]" /></span>}
       <p className="text-[15px] font-semibold">{title}</p>
       {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -150,14 +170,15 @@ export function ErrorBox({ error }: { error: unknown }) {
 }
 
 /** A section title inside a page: plain, with an optional count and trailing actions. */
-export function SectionTitle({ children, count, action, className }: {
-  children: React.ReactNode; count?: number; action?: React.ReactNode; className?: string
+export function SectionTitle({ children, count, action, icon: Icon, className }: {
+  children: React.ReactNode; count?: number; action?: React.ReactNode; icon?: React.ComponentType<{ className?: string }>; className?: string
 }) {
   return (
-    <div className={cn('mb-3 flex items-baseline justify-between gap-3', className)}>
-      <h2 className="flex items-baseline gap-2 text-[15px] font-semibold">
+    <div className={cn('mb-3 flex items-center justify-between gap-3', className)}>
+      <h2 className="flex items-center gap-2 text-[18px] font-semibold leading-tight tracking-[-0.015em]">
+        {Icon && <Icon className="size-[18px] text-muted-foreground" />}
         {children}
-        {count !== undefined && <span className="text-sm font-medium tabular-nums text-muted-foreground">{count}</span>}
+        {count !== undefined && <span className="rounded-md border border-border bg-muted px-1.5 py-px text-xs font-semibold tabular-nums text-muted-foreground">{count}</span>}
       </h2>
       {action}
     </div>
