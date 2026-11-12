@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Transcript: Whisper vs Deepgram</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one shared audio timeline on top, two engine lanes below it reading the same speech,
+   then a static flow diagram. Amber = today's Whisper path, teal = the Deepgram path. */
+:root {
+  --bg: #f3f4f1;
+  --surface: #ffffff;
+  --ink: #17201e;
+  --muted: #5d6865;
+  --line: #dde1dc;
+  --old: #b26a12;
+  --old-soft: #f6e8d4;
+  --new: #0b7f6e;
+  --new-soft: #d7efe9;
+  --s1: #3f5bd8;
+  --s2: #b8446b;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111615; --surface: #1a201f; --ink: #e8ecea; --muted: #9aa5a2; --line: #2c3533;
+    --old: #e7a24a; --old-soft: #3a2c19; --new: #3fc9b3; --new-soft: #153430;
+    --s1: #8ea0ff; --s2: #f08bae; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111615; --surface: #1a201f; --ink: #e8ecea; --muted: #9aa5a2; --line: #2c3533;
+  --old: #e7a24a; --old-soft: #3a2c19; --new: #3fc9b3; --new-soft: #153430;
+  --s1: #8ea0ff; --s2: #f08bae; color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 56px; display: grid; gap: 28px; }
+h1 { font-size: 30px; line-height: 1.15; margin: 0; font-weight: 600; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-size: 19px; margin: 0; font-weight: 600; text-wrap: balance; }
+h3 { font-size: 15px; margin: 0; font-weight: 600; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 68ch; margin-top: 8px; }
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+
+/* controls + timeline */
+.stage { padding: 16px; display: grid; gap: 12px; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+button { font: inherit; font-size: 14px; font-weight: 500; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 7px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button:focus-visible { outline: 2px solid var(--new); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.clock { margin-left: auto; font-size: 14px; color: var(--muted); }
+.clock b { color: var(--ink); font-weight: 500; }
+.phase { font-size: 13px; color: var(--muted); }
+canvas { width: 100%; height: 150px; display: block; }
+
+/* lanes */
+.lanes { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.lane { display: grid; grid-template-rows: auto auto 1fr auto; overflow: hidden; }
+.lane-head { padding: 14px 16px 10px; display: grid; gap: 4px; border-top: 4px solid var(--c); border-radius: 10px 10px 0 0; }
+.lane.old { --c: var(--old); --soft: var(--old-soft); }
+.lane.new { --c: var(--new); --soft: var(--new-soft); }
+.tag { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--c); }
+.engine { color: var(--muted); font-size: 13px; }
+.status { margin: 0 16px; padding: 8px 10px; border-radius: 7px; background: var(--soft); font-size: 13px; display: grid; gap: 6px; min-height: 58px; }
+.status .row { display: flex; justify-content: space-between; gap: 8px; }
+.meter { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; position: relative; }
+.meter i { position: absolute; inset: 0 auto 0 0; background: var(--c); border-radius: 3px; }
+.meter.busy i { background: repeating-linear-gradient(45deg, var(--c) 0 6px, color-mix(in srgb, var(--c) 55%, transparent) 6px 12px); background-size: 17px 17px; animation: slide 0.6s linear infinite; }
+@keyframes slide { to { background-position: 17px 0; } }
+.packets { height: 6px; position: relative; overflow: hidden; }
+.packets span { position: absolute; top: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--c); animation: packet 1.2s linear infinite; }
+@keyframes packet { from { left: -6px; opacity: 0.2; } 30% { opacity: 1; } to { left: 100%; opacity: 0.2; } }
+.paused .packets span, .paused .meter.busy i { animation-play-state: paused; }
+
+.transcript { margin: 12px 16px 0; height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; scroll-behavior: smooth; }
+.seg { display: grid; grid-template-columns: 44px 1fr; gap: 10px; font-size: 15px; }
+.seg .tc { font-family: var(--font-mono); font-size: 12px; color: var(--muted); padding-top: 3px; font-variant-numeric: tabular-nums; }
+.seg.partial .txt { font-style: italic; color: var(--muted); }
+.seg.partial .txt::after { content: " · may change"; font-style: normal; font-size: 12px; color: var(--c); }
+.spk { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 10px; margin-right: 6px; color: var(--surface); vertical-align: 1px; font-style: normal; }
+.spk.s1 { background: var(--s1); } .spk.s2 { background: var(--s2); }
+.seg.partial .spk { opacity: 0.55; }
+.empty { color: var(--muted); font-size: 14px; font-style: italic; }
+.fresh { animation: pop 0.5s ease-out; }
+@keyframes pop { from { background: var(--soft); } to { background: transparent; } }
+
+.stats { margin-top: 12px; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(3, 1fr); }
+.stat { padding: 10px 16px 14px; display: grid; gap: 2px; }
+.stat + .stat { border-left: 1px solid var(--line); }
+.stat .k { font-size: 12px; color: var(--muted); }
+.stat .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--c); }
+.stat .v.plain { font-size: 15px; font-weight: 500; color: var(--ink); padding-top: 4px; }
+
+/* flow diagram */
+.flow { padding: 20px; display: grid; gap: 18px; }
+.flow-scroll { overflow-x: auto; }
+.flow svg { min-width: 760px; width: 100%; height: auto; display: block; }
+.flow text { font-family: var(--font-body); font-size: 13px; fill: var(--ink); }
+.flow .sub { font-size: 11.5px; fill: var(--muted); }
+.flow .lbl { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; }
+.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+.box.o { stroke: var(--old); fill: var(--old-soft); }
+.box.n { stroke: var(--new); fill: var(--new-soft); }
+.wire { fill: none; stroke-width: 2; stroke-dasharray: 5 7; animation: flow 0.9s linear infinite; }
+.wire.o { stroke: var(--old); } .wire.n { stroke: var(--new); } .wire.g { stroke: var(--muted); }
+@keyframes flow { to { stroke-dashoffset: -12; } }
+
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { padding: 16px; display: grid; gap: 6px; align-content: start; }
+.card p { color: var(--muted); font-size: 14px; }
+.note { font-size: 13px; color: var(--muted); max-width: 80ch; }
+.note b { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 820px) {
+  .lanes, .cols { grid-template-columns: 1fr; }
+  .transcript { height: 200px; }
+  h1 { font-size: 25px; }
+}
+@media (max-width: 440px) {
+  .stats { grid-template-columns: 1fr; }
+  .stat + .stat { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wire, .packets span, .meter.busy i, .fresh { animation: none; }
+  .transcript { scroll-behavior: auto; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Live transcript: today's Whisper loop vs. Deepgram streaming</h1>
+    <p class="lede">The same meeting audio goes into both engines at once. The left lane replays what
+      <span class="mono">api/live.py</span> does today. The right lane shows the planned Deepgram path behind the same WebSocket.
+      Timings come from a simulation of the code's logic, not from a benchmark.</p>
+  </header>
+
+  <section class="panel stage" aria-label="Simulation">
+    <div class="controls">
+      <button id="play" type="button">Pause</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="speed" type="button" aria-pressed="false">2× speed</button>
+      <span class="phase" id="phase">Meeting in progress</span>
+      <span class="clock mono">meeting time <b id="clock">00:00</b></span>
+    </div>
+    <canvas id="tl" aria-label="Audio timeline: speech, the Whisper buffer, and the Deepgram stream"></canvas>
+  </section>
+
+  <section class="lanes" id="lanes">
+    <article class="panel lane old">
+      <div class="lane-head">
+        <span class="tag">Today</span>
+        <h2>Rolling-window Whisper</h2>
+        <span class="engine">faster-whisper "small", int8, on the backend CPU</span>
+      </div>
+      <div class="status" id="whStatus"></div>
+      <div class="transcript" id="whText" aria-live="off"></div>
+      <div class="stats">
+        <div class="stat"><span class="k">Avg. delay, speech → screen</span><span class="v mono" id="whDelay">–</span></div>
+        <div class="stat"><span class="k">Spoken, not yet shown</span><span class="v mono" id="whWait">0</span></div>
+        <div class="stat"><span class="k">Speaker labels</span><span class="v plain">After the meeting</span></div>
+      </div>
+    </article>
+
+    <article class="panel lane new">
+      <div class="lane-head">
+        <span class="tag">With Deepgram</span>
+        <h2>Streaming nova-3</h2>
+        <span class="engine">Backend relays PCM to wss://api.deepgram.com/v1/listen</span>
+      </div>
+      <div class="status" id="dgStatus"></div>
+      <div class="transcript" id="dgText" aria-live="off"></div>
+      <div class="stats">
+        <div class="stat"><span class="k">Avg. delay, speech → screen</span><span class="v mono" id="dgDelay">–</span></div>
+        <div class="stat"><span class="k">Spoken, not yet shown</span><span class="v mono" id="dgWait">0</span></div>
+        <div class="stat"><span class="k">Speaker labels</span><span class="v plain">Live (diarize)</span></div>
+      </div>
+    </article>
+  </section>
+
+  <section class="panel flow" aria-label="How audio flows">
+    <div>
+      <h2>How the audio flows</h2>
+      <p class="lede">Clients don't change: the browser recorder and the Meet bot keep sending 16 kHz PCM to the same endpoint.
+        Only the engine behind <span class="mono">/live</span> is swapped, and the saved recording still goes through the batch pipeline.</p>
+    </div>
+    <div class="flow-scroll">
+      <svg viewBox="0 0 1000 330" role="img" aria-label="Diagram: browser and Meet bot send audio to the FastAPI live endpoint. Today it buffers 6 to 20 seconds and runs Whisper on the CPU. With Deepgram it streams audio to Deepgram and relays results back. In both cases the full recording is stored and processed by the batch pipeline when the meeting stops.">
+        <!-- clients -->
+        <rect class="box" x="10" y="115" width="150" height="70" rx="8"/>
+        <text x="85" y="144" text-anchor="middle">Browser recorder</text>
+        <text x="85" y="164" text-anchor="middle" class="sub">or Meet notetaker bot</text>
+        <!-- endpoint -->
+        <rect class="box" x="230" y="115" width="160" height="70" rx="8"/>
+        <text x="310" y="144" text-anchor="middle">FastAPI /live</text>
+        <text x="310" y="164" text-anchor="middle" class="sub">keeps the full PCM</text>
+        <path class="wire g" d="M160 150 H230"/>
+        <text x="195" y="140" text-anchor="middle" class="sub">PCM</text>
+
+        <!-- today -->
+        <text x="470" y="28" class="lbl" fill="var(--old)" style="fill: var(--old)">TODAY</text>
+        <rect class="box o" x="470" y="40" width="200" height="62" rx="8"/>
+        <text x="570" y="66" text-anchor="middle">Buffer 6–20 s of audio</text>
+        <text x="570" y="86" text-anchor="middle" class="sub">then wait for the window</text>
+        <rect class="box o" x="720" y="40" width="200" height="62" rx="8"/>
+        <text x="820" y="66" text-anchor="middle">faster-whisper pass</text>
+        <text x="820" y="86" text-anchor="middle" class="sub">full model run per window</text>
+        <path class="wire o" d="M390 135 C430 135 430 71 470 71"/>
+        <path class="wire o" d="M670 71 H720"/>
+
+        <!-- deepgram -->
+        <text x="470" y="192" class="lbl" style="fill: var(--new)">WITH DEEPGRAM</text>
+        <rect class="box n" x="470" y="204" width="200" height="62" rx="8"/>
+        <text x="570" y="230" text-anchor="middle">Forward 100 ms chunks</text>
+        <text x="570" y="250" text-anchor="middle" class="sub">KeepAlive while paused</text>
+        <rect class="box n" x="720" y="204" width="200" height="62" rx="8"/>
+        <text x="820" y="230" text-anchor="middle">Deepgram nova-3</text>
+        <text x="820" y="250" text-anchor="middle" class="sub">interim + final + speaker</text>
+        <path class="wire n" d="M390 165 C430 165 430 235 470 235"/>
+        <path class="wire n" d="M670 235 H720"/>
+
+        <!-- results back -->
+        <path class="wire o" d="M920 71 C975 71 975 150 940 150"/>
+        <path class="wire n" d="M920 235 C975 235 975 150 940 150"/>
+        <text x="930" y="138" text-anchor="end" class="sub">partial / segment → client</text>
+
+        <!-- on stop -->
+        <rect class="box" x="230" y="268" width="160" height="52" rx="8"/>
+        <text x="310" y="290" text-anchor="middle">On stop: save WAV</text>
+        <text x="310" y="308" text-anchor="middle" class="sub">batch pipeline, unchanged</text>
+        <path class="wire g" d="M310 185 V268"/>
+      </svg>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="panel card">
+      <h3>Why today's text lags</h3>
+      <p>Nothing is transcribed until 6 s of audio pile up. Then Whisper runs on the whole window while new audio keeps arriving.
+        The last sentence of each window is held back as a partial and transcribed again with the next one.</p>
+    </div>
+    <div class="panel card">
+      <h3>What Deepgram changes</h3>
+      <p>Audio is forwarded as it arrives. Interim words come back in a fraction of a second, and a final segment with a speaker number
+        lands when the speaker pauses. The backend CPU no longer runs a model during the call.</p>
+    </div>
+    <div class="panel card">
+      <h3>What stays the same</h3>
+      <p>The WebSocket protocol, the clients, and the record of truth: on stop the full WAV is still stored and re-processed
+        with word timestamps, diarization and extraction. Whisper stays as the fallback when no key is set.</p>
+    </div>
+  </section>
+
+  <p class="note"><b>About the numbers.</b> The Whisper lane follows the commit rules in <span class="mono">live.py</span>
+    (6 s minimum window, last segment held back, forced commit at 20 s) and assumes a pass takes about 0.9 s plus 0.22 s per second of audio.
+    The Deepgram lane assumes interim words about 0.3 s after they're spoken and finals about 0.6 s after a pause.
+    Real numbers depend on the CPU, network and language. Darija support in nova-3 still has to be checked before rollout.</p>
+</main>
+
+<script>
+(() => {
+  const SCRIPT = [
+    [1, "Okay, let's start with the onboarding numbers from last week."],
+    [2, "Sign-ups were up twelve percent, but activation stayed flat at about forty percent."],
+    [1, "So people create an account and then never connect a calendar."],
+    [2, "Right. I think the permissions screen scares them off."],
+    [1, "Can you mock up a lighter version by Thursday?"],
+    [2, "Yes, I'll take that, and I'll share it in the design channel."],
+    [1, "Great. Next, the pricing page experiment."],
+  ];
+  const GAPS = [0.8, 1.1, 0.7, 1.3, 0.6, 0.9];
+  const words = [], utts = [];
+  let t0 = 0.6;
+  SCRIPT.forEach(([spk, text], ui) => {
+    const u = { spk, words: [], start: t0, end: 0, i: ui };
+    text.split(" ").forEach((tok) => {
+      const d = 0.2 + 0.034 * tok.length;
+      const w = { text: tok, start: t0, end: t0 + d, u: ui, id: words.length };
+      words.push(w); u.words.push(w);
+      t0 += d + 0.07;
+    });
+    u.end = u.words[u.words.length - 1].end;
+    utts.push(u);
+    t0 += GAPS[ui] || 0;
+  });
+  const LAST_END = utts[utts.length - 1].end;
+  const STOP_T = LAST_END + 2.5;
+  const LOOP_T = STOP_T + 8;
+  const MIN_WINDOW = 6, FORCE = 20, DG_INTERIM = 0.3, DG_FINAL = 0.6, DT = 0.05;
+  const passTime = (len) => 0.9 + 0.22 * len;
+
+  let S;
+  function reset() {
+    S = { t: 0, wh: { committed: 0, busy: false, until: 0, winStart: 0, winEnd: 0, final: false, segs: [], partial: null, done: false },
+          seenWh: new Map() };
+  }
+  function startPass(W, end, final) {
+    W.busy = true; W.winStart = W.committed; W.winEnd = end; W.final = final;
+    W.until = S.t + passTime(end - W.committed);
+  }
+  function finishPass(W) {
+    const inWin = words.filter((w) => w.end > W.winStart + 0.01 && w.end <= W.winEnd);
+    const segs = [];
+    for (const w of inWin) {
+      const last = segs[segs.length - 1];
+      if (last && last.u === w.u) last.words.push(w); else segs.push({ u: w.u, words: [w] });
+    }
+    segs.forEach((s) => { s.start = s.words[0].start; s.end = s.words[s.words.length - 1].end; s.text = s.words.map((w) => w.text).join(" "); });
+    const commitAll = W.final || (W.winEnd - W.winStart) >= FORCE;
+    const toCommit = commitAll ? segs : segs.slice(0, -1);
+    toCommit.forEach((s) => { s.at = S.t; W.segs.push(s); s.words.forEach((w) => { if (!S.seenWh.has(w.id)) S.seenWh.set(w.id, S.t); }); });
+    if (!segs.length) { if (commitAll) W.committed = W.winEnd; W.partial = null; }
+    else if (commitAll) { W.committed = W.winEnd; W.partial = null; }
+    else {
+      const last = segs[segs.length - 1];
+      W.committed = last.start; last.at = S.t; W.partial = last;
+      last.words.forEach((w) => { if (!S.seenWh.has(w.id)) S.seenWh.set(w.id, S.t); });
+    }
+    W.busy = false;
+    if (W.final) W.done = true;
+  }
+  function step() {
+    S.t += DT;
+    const W = S.wh, t = S.t;
+    if (W.busy && t >= W.until) finishPass(W);
+    if (!W.busy && !W.done) {
+      if (t >= STOP_T) {
+        if (STOP_T - W.committed > 0.3) startPass(W, STOP_T, true); else W.done = true;
+      } else if (t - W.committed >= MIN_WINDOW) startPass(W, t, false);
+    }
+  }
+  const dgSeen = (w) => w.end + DG_INTERIM;
+  const dgFinal = (u) => Math.min(u.end + DG_FINAL, Math.max(STOP_T + 0.3, u.end + DG_INTERIM));
+
+  // ---------- rendering ----------
+  const $ = (id) => document.getElementById(id);
+  const fmt = (s) => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
+  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const css = () => { const g = getComputedStyle(document.documentElement); const v = (n) => g.getPropertyValue(n).trim(); return { ink: v("--ink"), muted: v("--muted"), line: v("--line"), old: v("--old"), oldSoft: v("--old-soft"), nw: v("--new"), newSoft: v("--new-soft"), s1: v("--s1"), s2: v("--s2") }; };
+  let C = css();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { C = css(); });
+  new MutationObserver(() => { C = css(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  const canvas = $("tl"), ctx = canvas.getContext("2d");
+  function sizeCanvas() { const r = canvas.getBoundingClientRect(), d = devicePixelRatio || 1; canvas.width = r.width * d; canvas.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); }
+  addEventListener("resize", () => { sizeCanvas(); draw(); });
+
+  const amp = (i) => { const x = Math.sin(i * 12.9898) * 43758.5453; return 0.35 + 0.65 * (x - Math.floor(x)); };
+  function drawTimeline() {
+    const W = canvas.clientWidth, H = canvas.clientHeight, t = S.t, VIEW = W < 600 ? 9 : 16;
+    const left = 120, plot = W - left - 8, t0v = t - VIEW * 0.82;
+    const X = (s) => left + ((s - t0v) / VIEW) * plot;
+    ctx.clearRect(0, 0, W, H);
+    ctx.font = "500 12px 'IBM Plex Sans', system-ui, sans-serif"; ctx.textBaseline = "middle";
+    const rows = [{ y: 30, label: "Speech", c: C.ink }, { y: 82, label: "Whisper buffer", c: C.old }, { y: 124, label: "Deepgram stream", c: C.nw }];
+    rows.forEach((r) => { ctx.fillStyle = r.c; ctx.fillText(r.label, 0, r.y); });
+    // second grid
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.fillStyle = C.muted; ctx.font = "11px 'IBM Plex Mono', monospace";
+    for (let s = Math.ceil(t0v); s <= t0v + VIEW; s++) {
+      const x = X(s); if (x < left) continue;
+      ctx.beginPath(); ctx.moveTo(x, 54); ctx.lineTo(x, H - 4); ctx.stroke();
+      if (s % 2 === 0 && s >= 0) ctx.fillText(fmt(s), x + 3, 56);
+    }
+    // speech waveform
+    ctx.save(); ctx.beginPath(); ctx.rect(left, 0, plot, H); ctx.clip();
+    for (const w of words) {
+      if (w.start > t || X(w.end) < left) continue;
+      ctx.fillStyle = utts[w.u].spk === 1 ? C.s1 : C.s2;
+      for (let s = w.start, k = 0; s < Math.min(w.end, t); s += 0.06, k++) {
+        const h = 36 * amp(w.id * 31 + k) * Math.sin(Math.PI * (s - w.start) / (w.end - w.start) * 0.9 + 0.15);
+        ctx.fillRect(X(s), 30 - h / 2, Math.max(1.5, (0.04 / VIEW) * plot), h);
+      }
+    }
+    // whisper buffer: committed → now
+    const Wh = S.wh, now = Math.min(t, STOP_T);
+    ctx.fillStyle = C.oldSoft; ctx.strokeStyle = C.old; ctx.lineWidth = 1.5;
+    const bx = X(Wh.committed), bw = X(now) - bx;
+    if (bw > 0) { ctx.fillRect(bx, 70, bw, 24); ctx.strokeRect(bx, 70, bw, 24); }
+    if (Wh.busy) {
+      const wx = X(Wh.winStart), ww = X(Wh.winEnd) - wx;
+      ctx.fillStyle = C.old; ctx.globalAlpha = 0.85;
+      for (let x = wx - 24 + ((t * 40) % 12); x < wx + ww; x += 12) { ctx.beginPath(); ctx.moveTo(Math.max(x, wx), 94); ctx.lineTo(Math.min(x + 6, wx + ww), 70); ctx.lineTo(Math.min(x + 12, wx + ww), 70); ctx.lineTo(Math.max(x + 6, wx), 94); ctx.fill(); }
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = C.old; ctx.font = "500 11px 'IBM Plex Sans', system-ui, sans-serif";
+    if (bw > 70) ctx.fillText(Wh.busy ? "transcribing window" : "waiting in buffer", Math.max(bx + 6, left + 4), 82);
+    // deepgram: 100 ms chunks up to now
+    ctx.fillStyle = C.nw;
+    for (let s = Math.max(0, Math.floor(t0v * 10) / 10); s <= now; s += 0.1) ctx.fillRect(X(s), 118, Math.max(1, (0.06 / VIEW) * plot), 12);
+    ctx.restore();
+    // playhead
+    const px = X(t); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, 6); ctx.lineTo(px, H - 4); ctx.stroke();
+  }
+
+  let lastWh = "", lastDg = "";
+  function renderLanes() {
+    const t = S.t, W = S.wh;
+    // whisper transcript
+    let html = W.segs.map((s) => `<div class="seg${t - s.at < 0.6 ? " fresh" : ""}"><span class="tc">${fmt(s.start)}</span><span class="txt">${esc(s.text)}</span></div>`).join("");
+    if (W.partial) html += `<div class="seg partial"><span class="tc">${fmt(W.partial.start)}</span><span class="txt">${esc(W.partial.text)}</span></div>`;
+    if (!html) html = `<p class="empty">Nothing yet. Waiting for 6 s of audio.</p>`;
+    const keyWh = W.segs.length + "|" + (W.partial ? W.partial.text : "") + "|" + (W.segs.length && t - W.segs[W.segs.length - 1].at < 0.6);
+    if (keyWh !== lastWh) { $("whText").innerHTML = html; $("whText").scrollTop = 1e6; lastWh = keyWh; }
+
+    // deepgram transcript
+    const parts = [];
+    for (const u of utts) {
+      const vis = u.words.filter((w) => dgSeen(w) <= t);
+      if (!vis.length) continue;
+      const fin = t >= dgFinal(u);
+      const spk = `<span class="spk s${u.spk}">Speaker ${u.spk}</span>`;
+      parts.push(`<div class="seg${fin ? "" : " partial"}${fin && t - dgFinal(u) < 0.6 ? " fresh" : ""}"><span class="tc">${fmt(u.start)}</span><span class="txt">${spk}${esc(vis.map((w) => w.text).join(" "))}</span></div>`);
+    }
+    const dgHtml = parts.join("") || `<p class="empty">Listening…</p>`;
+    if (dgHtml !== lastDg) { $("dgText").innerHTML = dgHtml; $("dgText").scrollTop = 1e6; lastDg = dgHtml; }
+
+    // stats
+    const spoken = words.filter((w) => w.end <= Math.min(t, STOP_T));
+    const whShown = spoken.filter((w) => S.seenWh.has(w.id));
+    const dgShown = spoken.filter((w) => dgSeen(w) <= t);
+    const avg = (arr) => arr.length ? (arr.reduce((a, b) => a + b, 0) / arr.length) : null;
+    const whAvg = avg(whShown.map((w) => S.seenWh.get(w.id) - w.end));
+    const dgAvg = avg(dgShown.map((w) => dgSeen(w) - w.end));
+    $("whDelay").textContent = whAvg == null ? "–" : whAvg.toFixed(1) + " s";
+    $("dgDelay").textContent = dgAvg == null ? "–" : dgAvg.toFixed(1) + " s";
+    $("whWait").textContent = (spoken.length - whShown.length) + " words";
+    $("dgWait").textContent = (spoken.length - dgShown.length) + " words";
+
+    // status boxes
+    const stopped = t >= STOP_T;
+    let wh;
+    if (W.busy) {
+      const p = Math.min(1, (t - (W.until - passTime(W.winEnd - W.winStart))) / passTime(W.winEnd - W.winStart));
+      wh = `<div class="row"><span>${W.final ? "Final pass after stop" : "Whisper pass"} on ${(W.winEnd - W.winStart).toFixed(1)} s of audio</span><span class="mono">${Math.round(p * 100)}%</span></div><div class="meter busy"><i style="width:${p * 100}%"></i></div>`;
+    } else if (W.done || stopped) {
+      wh = `<div class="row"><span>Stopped. WAV saved, batch pipeline queued</span><span class="mono">done</span></div><div class="meter"><i style="width:100%"></i></div>`;
+    } else {
+      const pend = t - W.committed;
+      wh = `<div class="row"><span>Buffering until the window reaches 6 s</span><span class="mono">${pend.toFixed(1)} / 6.0 s</span></div><div class="meter"><i style="width:${Math.min(100, pend / MIN_WINDOW * 100)}%"></i></div>`;
+    }
+    $("whStatus").innerHTML = wh;
+    const dg = stopped
+      ? `<div class="row"><span>CloseStream sent. WAV saved, batch pipeline queued</span><span class="mono">done</span></div><div class="meter"><i style="width:100%"></i></div>`
+      : `<div class="row"><span>Streaming audio as it arrives</span><span class="mono">100 ms chunks</span></div><div class="packets"><span style="animation-delay:0s"></span><span style="animation-delay:-.3s"></span><span style="animation-delay:-.6s"></span><span style="animation-delay:-.9s"></span></div>`;
+    if ($("dgStatus").dataset.k !== String(stopped)) { $("dgStatus").innerHTML = dg; $("dgStatus").dataset.k = String(stopped); }
+
+    $("clock").textContent = fmt(t);
+    $("phase").textContent = stopped ? "Stop pressed. Both lanes hand the recording to the batch pipeline" : "Meeting in progress";
+  }
+  function draw() { drawTimeline(); renderLanes(); }
+
+  // ---------- loop ----------
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let playing = !reduce, speed = 1, last = null, acc = 0;
+  function advanceTo(target) { while (S.t < target) step(); }
+  function frame(ts) {
+    if (playing) {
+      if (last != null) acc += Math.min(0.1, (ts - last) / 1000) * speed;
+      while (acc >= DT) { step(); acc -= DT; }
+      if (S.t >= LOOP_T) { reset(); advanceTo(1); }
+    }
+    last = ts;
+    draw();
+    requestAnimationFrame(frame);
+  }
+  function setPlaying(p) { playing = p; $("play").textContent = p ? "Pause" : "Play"; $("lanes").classList.toggle("paused", !p); }
+  $("play").addEventListener("click", () => setPlaying(!playing));
+  $("restart").addEventListener("click", () => { reset(); advanceTo(0.5); lastWh = lastDg = ""; setPlaying(true); });
+  $("speed").addEventListener("click", (e) => { speed = speed === 1 ? 2 : 1; e.currentTarget.setAttribute("aria-pressed", String(speed === 2)); });
+
+  reset();
+  advanceTo(reduce ? 22 : 14); // open on a state with text in both lanes
+  sizeCanvas();
+  setPlaying(playing);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
