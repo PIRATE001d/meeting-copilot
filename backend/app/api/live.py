@@ -24,7 +24,6 @@ import wave
 from datetime import UTC, datetime
 from pathlib import Path
 
-import numpy as np
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from sqlalchemy import select
 
@@ -33,27 +32,21 @@ from app.core.deps import ACCESS_COOKIE
 from app.core.security import decode_access_token
 from app.models import Meeting, MeetingParticipant, Recording, WorkspaceMember
 from app.providers.storage import get_storage
-from app.providers.stt.faster_whisper import get_stt
+from app.providers.stt.live import LiveTranscriber, make_live_transcriber
 from app.workers import queue
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["live"])
 
 SR = 16000
-MIN_WINDOW_S = 6.0
-FORCE_COMMIT_S = 20.0
 
 
 class LiveSession:
-    def __init__(self, ws: WebSocket, language: str | None, hotwords: str | None):
+    def __init__(self, ws: WebSocket, transcriber: LiveTranscriber):
         self.ws = ws
-        self.language = language
-        self.hotwords = hotwords
+        self.transcriber = transcriber
         self.pcm = bytearray()  # full recording
-        self.committed_samples = 0  # audio before this point has been finalized
         self.paused = False
-        self.busy = False
-        self.stt = get_stt()
         self.captions: list[dict] | None = None  # sent by the notetaker bot
         self.call_participants: list[str] | None = None
 
@@ -67,37 +60,10 @@ class LiveSession:
         except Exception:
             pass
 
-    async def maybe_transcribe(self, final: bool = False):
-        pending = self.total_samples - self.committed_samples
-        if self.busy or (pending < MIN_WINDOW_S * SR and not final) or pending <= SR * 0.3:
-            return
-        self.busy = True
-        try:
-            start = self.committed_samples
-            audio = np.frombuffer(bytes(self.pcm[start * 2:]), dtype=np.int16).astype(np.float32) / 32768.0
-            segs = await asyncio.to_thread(self.stt.transcribe_array, audio, self.language, self.hotwords)
-            offset_ms = start * 1000 // SR
-            commit_all = final or pending >= FORCE_COMMIT_S * SR
-            # The last segment may be cut mid-sentence, so it is re-transcribed with the next
-            # window unless the window is final or has grown too long.
-            to_commit = segs if commit_all else segs[:-1]
-            for sg in to_commit:
-                await self.send({"type": "segment", "start_ms": offset_ms + int(sg.start * 1000),
-                                 "end_ms": offset_ms + int(sg.end * 1000), "text": sg.text})
-            if not segs:
-                if commit_all:  # long silence: drop it from the pending window
-                    self.committed_samples = start + len(audio)
-            elif commit_all:
-                self.committed_samples = start + len(audio)
-            else:
-                last = segs[-1]
-                self.committed_samples = start + int(last.start * SR)
-                await self.send({"type": "partial", "start_ms": offset_ms + int(last.start * 1000), "text": last.text})
-        except Exception as e:
-            log.exception("live transcription failed")
-            await self.send({"type": "status", "state": "error", "message": str(e)[:300]})
-        finally:
-            self.busy = False
+    async def pump(self):
+        """Forward transcriber events to the client until the transcriber finishes."""
+        async for ev in self.transcriber.events():
+            await self.send(ev)
 
 
 async def _auth(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
@@ -113,7 +79,7 @@ async def _auth(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
         if not member or member.role == "viewer" or not meeting or meeting.workspace_id != workspace_id:
             return None
         parts = (await s.scalars(select(MeetingParticipant).where(MeetingParticipant.meeting_id == meeting_id))).all()
-        return meeting, ", ".join(p.display_name for p in parts) or None
+        return meeting, [p.display_name for p in parts]
 
 
 @router.websocket("/api/v1/workspaces/{workspace_id}/meetings/{meeting_id}/live")
@@ -122,14 +88,16 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
     if auth is None:
         await ws.close(code=4401)
         return
-    meeting, hotwords = auth
+    meeting, participant_names = auth
     if meeting.status in ("processing", "recording"):
         await ws.accept()
         await ws.send_text(json.dumps({"type": "status", "state": "error", "message": "Meeting is busy"}))
         await ws.close(code=4409)
         return
     await ws.accept()
-    sess = LiveSession(ws, meeting.language_hint, hotwords)
+    sess = LiveSession(ws, make_live_transcriber(meeting.language_hint, participant_names))
+    await sess.transcriber.start()
+    pump = asyncio.create_task(sess.pump())
     await _set_status(meeting_id, "recording")
     await sess.send({"type": "status", "state": "listening"})
     stopped = False
@@ -141,8 +109,7 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
             if msg.get("bytes") is not None:
                 if not sess.paused:
                     sess.pcm.extend(msg["bytes"])
-                    if not sess.busy:
-                        asyncio.create_task(sess.maybe_transcribe())
+                    await sess.transcriber.send_audio(msg["bytes"])
             elif msg.get("text"):
                 try:
                     ctrl = json.loads(msg["text"]).get("type")
@@ -150,8 +117,11 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
                     continue
                 if ctrl == "pause":
                     sess.paused = True
+                    await sess.transcriber.pause()
                     await sess.send({"type": "status", "state": "paused"})
                 elif ctrl in ("resume", "start"):
+                    if sess.paused:
+                        await sess.transcriber.resume()
                     sess.paused = False
                     await sess.send({"type": "status", "state": "listening"})
                 elif ctrl == "captions":
@@ -166,10 +136,8 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
 
     # Finalize (also on unexpected disconnect, so no audio is lost)
     await sess.send({"type": "status", "state": "finalizing"})
-    while sess.busy:
-        await asyncio.sleep(0.1)
-    if stopped:
-        await sess.maybe_transcribe(final=True)
+    await sess.transcriber.finish(flush=stopped)
+    await pump
     if sess.total_samples < SR:  # under a second of audio
         await _set_status(meeting_id, "draft")
         await sess.send({"type": "status", "state": "done", "message": "No audio captured"})
