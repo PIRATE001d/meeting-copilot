@@ -10,16 +10,18 @@
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="Whisper" src="https://img.shields.io/badge/speech--to--text-local%20Whisper-111827?style=flat-square">
   <img alt="OpenRouter" src="https://img.shields.io/badge/LLM-OpenRouter-8b5cf6?style=flat-square">
+  <img alt="Playwright" src="https://img.shields.io/badge/Meet%20bot-Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white">
 </p>
 
 <p align="center">
   <b>An AI note-taker for Google Meet calls and in-room meetings.</b><br>
-  It listens, transcribes, and turns the conversation into decisions, requirements and tasks,<br>
+  Invite the notetaker to your call like a colleague. It listens, transcribes, and turns the conversation into decisions, requirements and tasks,<br>
   each one linked to the exact moment it was said. You review, approve, and get back to work.
 </p>
 
 <p align="center">
   <a href="#-features">Features</a> ·
+  <a href="#-the-notetaker-bot">Notetaker bot</a> ·
   <a href="#-how-it-works">How it works</a> ·
   <a href="#-accuracy-first">Accuracy</a> ·
   <a href="#-quick-start">Quick start</a> ·
@@ -41,7 +43,8 @@
     <td width="50%" valign="top">
       <h3>🎙️ Capture anything</h3>
       <ul>
-        <li><b>Google Meet / Teams / Zoom web</b>: records the call tab's audio plus your mic, no bot joins the call</li>
+        <li><b>Notetaker bot</b>: paste a Google Meet link and <i>MohamedAiNoteTaker</i> joins the call as a participant, no extension needed</li>
+        <li><b>Record this tab's call</b>: captures a Meet / Teams / Zoom web tab plus your mic, no bot in the call</li>
         <li><b>In the room</b>: a laptop mic for in-person meetings</li>
         <li><b>Upload</b> MP3, WAV, M4A, MP4, WebM… or <b>paste</b> a transcript / VTT export</li>
         <li>Live transcript while you talk; the full re-transcription runs when you stop</li>
@@ -90,16 +93,55 @@
 
 ---
 
+## 🤖 The notetaker bot
+
+Send a bot into the call instead of recording it yourself. It shows up in the participant list, takes the notes, and leaves on its own.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant App as Meeting Copilot
+    participant Bot as Notetaker bot<br/>(headless Chrome)
+    participant Meet as Google Meet
+    You->>App: Paste the Meet link → Send notetaker
+    App->>Bot: Start (bot worker)
+    Bot->>Meet: Join as “MohamedAiNoteTaker”<br/>camera & mic off
+    Meet-->>You: “Ask to join”
+    You->>Meet: Admit
+    Bot->>Meet: Chat: “I'm taking notes…” · turn on captions
+    loop During the call
+        Meet-->>Bot: Participants' audio + live captions (who's speaking)
+        Bot->>App: Stream audio over WebSocket
+    end
+    Note over Bot,Meet: Everyone left · removed · 5 min of silence · 4 h max
+    Bot->>App: Leave → send captions
+    App->>App: Whisper → speaker names from captions → AI report
+    App-->>You: Report + draft tasks to review
+```
+
+- **Visible, never hidden**: it joins under its own name, announces itself in the chat, and anyone can remove it.
+- **Real speaker names**: it reads Meet's live captions, so the transcript says *Mohamed* instead of *Speaker 1*, and people seen in the call become meeting participants automatically.
+- **Leaves on its own**: when everyone else has gone (participant count), after 5 minutes of silence, or after 4 hours.
+- **Live status in the app**: Starting → Joining → Waiting to be admitted → Taking notes → Done, with a **Remove bot** button.
+
+> [!NOTE]
+> Google turns away anonymous guests coming from automated browsers, so the bot needs its own Google account. It's signed in once and then runs headless (no window). See [setting up the bot](#-setting-up-the-notetaker-bot).
+
+---
+
 ## 🔄 How it works
 
 ```mermaid
 flowchart LR
-    A["🎧 Meet tab audio<br/>+ microphone"] --> L["⚡ Live preview<br/>WebSocket"]
+    BOT["🤖 Notetaker bot<br/>in Google Meet"] --> L
+    A["🎧 Meet tab audio<br/>+ microphone"] --> L["⚡ Live stream<br/>WebSocket"]
     U["📁 Upload / 📝 transcript"] --> I
     L --> I["🎛️ ffmpeg<br/>16 kHz mono"]
     I --> W["🗣️ Whisper<br/>(local)"]
     W --> D["👥 Speaker<br/>diarization"]
     D --> X["🧠 LLM extraction<br/>(OpenRouter)"]
+    BOT -. "captions: who is speaking" .-> D
     X --> V{"🛡️ Verifier<br/>(plain code)"}
     V -- evidence found --> R["📄 Report<br/>pending review"]
     V -- no evidence --> Z["🗑️ Dropped"]
@@ -107,8 +149,8 @@ flowchart LR
     H --> B["📋 Task board"]
 ```
 
-1. **Capture.** Audio streams to the server. You see a live transcript within seconds.
-2. **Transcribe.** When you stop, the full recording is re-transcribed by Whisper **on your machine** with word timestamps, and speakers are separated.
+1. **Capture.** The bot (or your browser) streams audio to the server. Recording from a tab or mic shows a live transcript within seconds.
+2. **Transcribe.** When the call ends, the full recording is re-transcribed by Whisper **on your machine** with word timestamps. Speakers are named from Meet's captions (bot) or separated by diarization.
 3. **Extract.** An LLM reads the transcript in overlapping windows and proposes structured items as strict JSON.
 4. **Verify.** Deterministic code checks every proposal against the transcript before anything is saved.
 5. **Review.** Everything lands as *pending*. Approve in bulk or edit; only approved tasks reach the board.
@@ -142,7 +184,7 @@ Live example from the sample meeting (real model output, after verification):
 
 ## 🚀 Quick start
 
-**Requirements:** Docker, [uv](https://docs.astral.sh/uv/), Node 20+, ffmpeg (`brew install ffmpeg`), Chrome or Edge for call capture.
+**Requirements:** Docker, [uv](https://docs.astral.sh/uv/), Node 20+, ffmpeg (`brew install ffmpeg`), Google Chrome (used by the bot and for tab capture).
 
 ```bash
 git clone https://github.com/PIRATE001d/meeting-copilot.git
@@ -159,19 +201,35 @@ OPENROUTER_FALLBACK_MODELS=baidu/ernie-5.5-flash-preview:free,google/gemma-4-31b
 ```
 
 ```bash
-make dev          # Postgres + Redis, API :8010, worker, web :5180
+make dev          # Postgres + Redis, API :8010, worker, bot worker, web :5180
 ```
 
-Open **http://localhost:5180** → create an account → add your teammates → **New meeting** → **Online call (Meet)**.
+Open **http://localhost:5180** → create an account → add your teammates → **Meetings** → **Send notetaker** → paste a Meet link.
 
 > [!TIP]
 > No meeting handy? `make sample` generates `samples/sample_meeting.wav`, a 50-second scripted meeting spoken by macOS voices. Upload it to see the whole pipeline.
 
+### 🤖 Setting up the notetaker bot
+
+One-time setup, about 2 minutes:
+
+1. Create a Google account for the bot (e.g. a free Gmail named *MohamedAiNoteTaker*).
+2. Sign it into the bot's own Chrome profile. A normal Chrome window opens; sign in, then quit it with <kbd>⌘</kbd> <kbd>Q</kbd>:
+   ```bash
+   make bot-login
+   ```
+3. That's it. `make dev` runs the bot worker, or start it alone with `make bot`. It runs headless from now on.
+
+Then: **Meetings → Send notetaker → paste the Meet link → Admit the bot in Meet.**
+
+> [!TIP]
+> Google ties a sign-in to the profile where it happened, so copying an existing Chrome profile (`make bot-use-profile NAME="…"`) still asks for the password once. If the bot ever fails to join, it saves a screenshot of what it saw in `backend/data/bot-debug/`.
+
 <details>
-<summary><b>📞 Recording a Google Meet call</b></summary>
+<summary><b>📞 Recording a call without the bot</b></summary>
 
 1. Join the call in a Chrome tab.
-2. In Meeting Copilot, open your meeting → **Online call (Meet)** → **Choose meeting tab & start**.
+2. In Meeting Copilot, open your meeting → **Record this tab's call** → **Choose meeting tab & start**.
 3. Pick the **Chrome tab** with the call and switch on **“Also share tab audio”**.
 4. Click **Stop & analyze** when you're done, or use Chrome's *Stop sharing*.
 
@@ -184,11 +242,16 @@ Recording is always visible and started by you. Let participants know they're be
 | Variable | Purpose |
 | --- | --- |
 | `OPENROUTER_API_KEY` / `OPENROUTER_MODEL` | LLM for extraction. Any OpenRouter model id. `:free` models work but are slower and rate-limited. |
-| `OPENROUTER_FALLBACK_MODELS` | Up to 2 comma-separated models, tried when the main one is busy. |
+| `OPENROUTER_FALLBACK_MODELS` | Up to 2 comma-separated models, tried when the main one is busy or returns nothing. |
+| `LLM_REASONING` | `off` (default) stops reasoning models from spending their whole budget thinking; or `low` / `medium` / `high`. |
 | `LLM_RPM` | Requests per minute the pipeline allows itself (free tier ≈ 20). |
 | `WHISPER_MODEL` | `tiny` → `large-v3`. `small` is a good CPU default. `WHISPER_DEVICE=mps` tries Apple-GPU acceleration. |
 | `HF_TOKEN` | Enables speaker diarization (pyannote). Accept the [model terms](https://huggingface.co/pyannote/speaker-diarization-3.1), then `cd backend && uv sync --extra diarization`. Without it, audio is attributed to “Unknown Speaker”. |
 | `STORAGE_BACKEND` | `local` (default) or `s3` with `S3_*` variables. |
+| `BOT_HEADLESS` | `true` (default) runs the bot with no window; `false` shows its Chrome window for debugging. |
+| `BOT_DEFAULT_NAME` | Name used when the bot joins as a guest (a signed-in bot shows its Google account name). |
+| `BOT_ADMIT_TIMEOUT_S` / `BOT_ALONE_TIMEOUT_S` / `BOT_SILENCE_TIMEOUT_S` | How long it waits to be admitted (600), stays after everyone leaves (120), and stays in a silent call (300). |
+| `BOT_MAX_HOURS` / `BOT_MAX_CONCURRENT` | Longest meeting (4 h) and how many bots run at once (3). |
 </details>
 
 <details>
@@ -196,7 +259,8 @@ Recording is always visible and started by you. Let participants know they're be
 
 - Audio never leaves your server: transcription runs locally with Whisper.
 - Only transcript **text** is sent to the LLM you configure.
-- There's no hidden recording: capture is always started and stopped by a person.
+- There's no hidden recording: capture is always started by a person, and the bot joins under its own name and announces itself in the chat.
+- The bot's Google sign-in lives in `backend/data/bot-profile/` on your machine and is never committed.
 - Workspace-scoped access control: owner / admin / member / viewer.
 </details>
 
@@ -209,6 +273,7 @@ Recording is always visible and started by you. Let participants know they're be
 | **Frontend** | React 19 · TypeScript · Vite · Tailwind CSS v4 · Radix UI · TanStack Query · Zustand · dnd-kit |
 | **Backend** | Python 3.12 · FastAPI · SQLAlchemy 2 (async) · Alembic · Pydantic v2 · arq workers · WebSockets |
 | **AI** | faster-whisper (local STT) · pyannote (diarization) · OpenRouter (any LLM) |
+| **Meet bot** | Playwright + Google Chrome · in-page WebRTC audio capture · live-caption speaker names |
 | **Data** | PostgreSQL 16 (full-text search) · Redis · local disk or S3 for recordings |
 
 Providers sit behind small interfaces in `backend/app/providers/`, so the speech-to-text or LLM vendor can be swapped without touching the pipeline.
@@ -221,12 +286,13 @@ meeting-copilot/
 ├── backend/
 │   ├── app/
 │   │   ├── api/            # REST + live WebSocket endpoints
+│   │   ├── bot/            # Google Meet notetaker (join, audio capture, captions)
 │   │   ├── models/         # SQLAlchemy models
 │   │   ├── pipeline/
 │   │   │   ├── process.py  # ingest → transcribe → diarize → extract
 │   │   │   └── extract/    # prompts, schemas, verifier, assignees, deadlines, dedupe
 │   │   ├── providers/      # stt · diarization · llm · storage
-│   │   └── workers/        # arq background jobs
+│   │   └── workers/        # arq jobs: pipeline worker + bot worker
 │   ├── alembic/            # migrations
 │   └── tests/              # rules + end-to-end golden tests
 ├── frontend/src/
@@ -248,6 +314,9 @@ make test         # backend tests (Postgres required: `make infra`) + frontend t
 
 - [x] **Phase 1: Core meeting intelligence.** Capture, transcription, extraction, verification, review, report, tasks, search.
 - [x] Google Meet / Teams / Zoom web capture via tab audio
+- [x] **Notetaker bot for Google Meet**: joins as a participant, names speakers from captions, leaves on its own
+- [ ] Calendar auto-join: invite the bot's email to an event and it joins at start time
+- [ ] Notetaker bot for Microsoft Teams and Zoom web
 - [ ] **Phase 2: Live assistant.** Chrome extension with an in-call floating panel and live task detection
 - [ ] **Phase 3: Project intelligence.** Memory across meetings, evolving requirements, decision history, *“ask your meetings”* chat
 - [ ] **Phase 4: Integrations.** Jira, Linear, Slack, GitHub, calendar sync, reminders
