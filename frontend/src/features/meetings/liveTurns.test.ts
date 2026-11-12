@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTurns, hasMultipleSpeakers, speakerLabel } from './liveTurns'
+import { groupTurns, hasMultipleSpeakers, speakerLabel, turnLabel } from './liveTurns'
 
 describe('groupTurns', () => {
   it('keeps one turn per segment when there is no speaker (whisper fallback)', () => {
@@ -71,5 +71,28 @@ describe('speakerLabel', () => {
   it('displays 0-based speakers as 1-based', () => {
     expect(speakerLabel(0)).toBe('Speaker 1')
     expect(speakerLabel(3)).toBe('Speaker 4')
+  })
+})
+
+describe('caption names (notetaker bot)', () => {
+  it('groups by name, which wins over the diarization index', () => {
+    const turns = groupTurns([
+      { start_ms: 0, text: 'Hi', speaker: 0, speaker_name: 'Mohamed' },
+      { start_ms: 500, text: 'all.', speaker: 1, speaker_name: 'Mohamed' }, // diarization split, same person
+      { start_ms: 1200, text: 'Hey!', speaker: 0, speaker_name: 'Youssef' },
+    ])
+    expect(turns.map((t) => [turnLabel(t), t.paragraphs.map((p) => p.text)])).toEqual([
+      ['Mohamed', ['Hi all.']],
+      ['Youssef', ['Hey!']],
+    ])
+  })
+
+  it('shows speaker headers as soon as a real name is known', () => {
+    expect(hasMultipleSpeakers([{ start_ms: 0, text: 'a', speaker: 0, speaker_name: 'Mohamed' }])).toBe(true)
+  })
+
+  it('falls back to Speaker N without a name', () => {
+    expect(turnLabel({ speaker: 1 })).toBe('Speaker 2')
+    expect(turnLabel({})).toBeUndefined()
   })
 })

@@ -7,8 +7,8 @@ start offset is added.
 
 If the socket drops mid-meeting we reconnect once after a short delay, replaying the audio that
 arrived during the gap. If that fails, the rest of the session runs on the local whisper engine and
-the client gets a "Live preview degraded" status. The batch pipeline re-transcribes the whole
-recording either way.
+the client gets a "Live preview degraded" status. When it never degraded, its segments become the
+meeting's transcript (see api/live.py); otherwise the batch pipeline re-transcribes the recording.
 """
 
 import asyncio
@@ -162,6 +162,7 @@ class DeepgramLiveTranscriber(_EventQueue):
         self.finishing = False
         self.reconnected = False
         self.fallback: WhisperLiveTranscriber | None = None
+        self.dropped_audio = False  # the reconnect backlog overflowed: the live text has a gap
         self._last_send = time.monotonic()
         self._recv_task: asyncio.Task | None = None
         self._recover_task: asyncio.Task | None = None
@@ -169,6 +170,12 @@ class DeepgramLiveTranscriber(_EventQueue):
         self._forward_task: asyncio.Task | None = None
 
     # --- LiveTranscriber -----------------------------------------------------------------------
+
+    @property
+    def reliable(self) -> bool:
+        """Deepgram the whole way: once it fell back to whisper (or dropped audio while reconnecting)
+        the recording is re-transcribed after the call."""
+        return self.fallback is None and not self.dropped_audio
 
     async def start(self) -> None:
         try:
@@ -237,6 +244,7 @@ class DeepgramLiveTranscriber(_EventQueue):
         excess = len(self.backlog) - MAX_BACKLOG_S * SR * 2
         if excess > 0:  # oldest audio is dropped from the preview (the batch pass still has it)
             del self.backlog[:excess]
+            self.dropped_audio = True
 
     async def _control(self, kind: str) -> None:
         if self.ws is None:

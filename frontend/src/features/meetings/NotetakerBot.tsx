@@ -6,6 +6,7 @@ import { api } from '@/lib/api'
 import { onError, useWs } from '@/lib/queries'
 import { BOT_ACTIVE, type BotStatus, type Meeting } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { LiveTranscriptPanel, useLiveWatch } from './LiveTranscriptPanel'
 
 export const DEFAULT_BOT_NAME = 'Meeting Copilot Notetaker'
 export const MEET_RE = /^(https?:\/\/)?meet\.google\.com\/([\w-]+\/)*[a-z]{3}-[a-z]{4}-[a-z]{3}(\?\S*)?$/i
@@ -101,6 +102,8 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
   const active = BOT_ACTIVE.includes(status)
   const current = STEPS.findIndex((s) => s.key.includes(status))
   const name = meeting.bot_name ?? DEFAULT_BOT_NAME
+  const inCall = status === 'in_call' || status === 'leaving'
+  const live = useLiveWatch(ws, meeting.id, inCall)
 
   return (
     <Card className={cn('p-5 sm:p-6', status === 'waiting_admission' && 'border-warning/60', status === 'in_call' && 'border-live/40')}>
@@ -111,10 +114,10 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
           </div>
           <div>
             <p className="text-lg font-semibold">
-              {status === 'in_call' ? `${name} is taking notes` : status === 'waiting_admission' ? `${name} is waiting in the lobby` : status === 'leaving' ? 'Leaving the call and saving the recording…' : status === 'failed' ? 'The notetaker stopped' : `${name} is on its way`}
+              {status === 'in_call' ? `${name} is taking notes` : status === 'waiting_admission' ? `${name} is waiting in the lobby` : status === 'leaving' ? 'Leaving the call…' : status === 'failed' ? 'The notetaker stopped' : `${name} is on its way`}
             </p>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {status === 'waiting_admission' ? 'Ask the host to click “Admit” in Google Meet.' : status === 'in_call' ? 'It will leave when the meeting ends. The report is generated right after.' : meeting.meet_url}
+              {status === 'waiting_admission' ? 'Ask the host to click “Admit” in Google Meet.' : status === 'in_call' ? 'The transcript appears below as people speak. The report is generated as soon as the call ends.' : status === 'leaving' ? 'Saving the live transcript and starting the report.' : meeting.meet_url}
             </p>
             {status === 'failed' && meeting.bot_error && <p className="mt-1 text-sm text-destructive">{meeting.bot_error}</p>}
           </div>
@@ -125,7 +128,26 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
           </Button>
         )}
       </div>
-      {active && (
+      {inCall && (
+        <div className="mt-6 border-t pt-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="eyebrow flex items-center gap-2 text-muted-foreground">
+              <span className={cn('size-1.5 rounded-full', live.state === 'live' ? 'live-dot bg-live' : 'bg-outline')} />Live transcript
+            </div>
+            <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground" aria-label="Notetaker progress">
+              {STEPS.map((s, i) => (
+                <li key={s.label} className={cn('flex items-center gap-1', i === current && 'font-semibold text-foreground')}>
+                  {i < current ? <Check className="size-3.5 text-success" /> : <span className={cn('size-1.5 rounded-full', i === current ? 'bg-mark' : 'bg-outline')} />}
+                  {s.label}
+                </li>
+              ))}
+            </ol>
+          </div>
+          <LiveTranscriptPanel segments={live.segments} partial={live.partial} className="h-96"
+            emptyText={live.state === 'live' ? 'Listening. Words appear a second or two after someone speaks.' : 'Connecting to the call audio…'} />
+        </div>
+      )}
+      {active && !inCall && (
         <ol className="mt-6 border-t pt-5">
           <li className="eyebrow mb-4 text-muted-foreground">Notetaker progress</li>
           {STEPS.map((s, i) => (

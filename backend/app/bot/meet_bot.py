@@ -2,7 +2,8 @@
 
 Opens Chrome (Playwright), joins the Meet link as a visible participant with camera and mic off,
 announces itself in the chat, turns on captions, captures the call audio inside the page, and
-streams it to the live endpoint. Leaves when asked, when everyone else has left, or when the
+streams it to the live endpoint in ~128 ms chunks (Deepgram transcribes them as they arrive; the
+captions sent every few seconds name the speakers). Leaves when asked, when everyone else has left, or when the
 call ends. The rest (transcription, speaker labels, AI report) runs in the normal pipeline.
 """
 
@@ -30,6 +31,8 @@ ANNOUNCEMENT = (
     "Hi! I'm {name}. I'm taking notes for this meeting: it is transcribed and summarized "
     "for the team. You can remove me from the participants list at any time."
 )
+
+CAPTIONS_EVERY_S = 4
 
 StatusFn = Callable[[str, str | None], Awaitable[None]]
 StopFn = Callable[[], Awaitable[bool]]
@@ -261,8 +264,23 @@ async def _in_call(page, meeting_id, workspace_id, token, bot_name, audio_q, tra
             async for _ in ws:
                 pass
 
+        async def send_captions(recent: int | None = None):
+            items = tracker.export()
+            await ws.send(json.dumps({"type": "captions", "items": items[-recent:] if recent else items,
+                                      "participants": tracker.speakers()}))
+
+        async def push_captions():
+            """The latest captions every few seconds, so the server can name the speaker of each live
+            segment as it arrives (it only looks a few seconds around a segment). The full list is
+            sent once at the end."""
+            while True:
+                await asyncio.sleep(CAPTIONS_EVERY_S)
+                if tracker.items:
+                    await send_captions(recent=40)
+
         sender = asyncio.create_task(pump())
         reader = asyncio.create_task(drain())
+        captioner = asyncio.create_task(push_captions())
         started = time.monotonic()
         last_diag, shot_taken = started, False
         alone_since: float | None = None
@@ -315,7 +333,8 @@ async def _in_call(page, meeting_id, workspace_id, token, bot_name, audio_q, tra
             await _click_if_visible(page, r"^leave call$", 2000)
             while not audio_q.empty():
                 await asyncio.sleep(0.2)
-            await ws.send(json.dumps({"type": "captions", "items": tracker.export(), "participants": tracker.speakers()}))
+            captioner.cancel()
+            await send_captions()
             await ws.send(json.dumps({"type": "stop"}))
             try:
                 await asyncio.wait_for(reader, timeout=180)  # server closes after saving
@@ -324,3 +343,4 @@ async def _in_call(page, meeting_id, workspace_id, token, bot_name, audio_q, tra
         finally:
             sender.cancel()
             reader.cancel()
+            captioner.cancel()

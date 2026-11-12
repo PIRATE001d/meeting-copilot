@@ -12,7 +12,7 @@ const STAGE_LABEL: Record<string, string> = {
 export function MeetingStatusBadge({ status, stage }: { status: Meeting['status']; stage?: string | null }) {
   if (status === 'processing')
     return <StatusPill tone="primary" pulse>{STAGE_LABEL[stage ?? 'queued'] ?? 'Processing'}</StatusPill>
-  if (status === 'recording') return <StatusPill tone="live" pulse>Recording</StatusPill>
+  if (status === 'recording') return <StatusPill tone="live" pulse>Live</StatusPill>
   if (status === 'ready') return <StatusPill tone="success">Ready</StatusPill>
   if (status === 'failed') return <StatusPill tone="danger">Failed</StatusPill>
   return <StatusPill>Draft</StatusPill>

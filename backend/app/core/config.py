@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     # Live transcription engine for /live: deepgram (streaming, needs DEEPGRAM_API_KEY; falls back
     # to whisper without one) | whisper (local rolling window)
     live_stt: str = "deepgram"
+    # When the live engine was reliable (Deepgram, no fallback), its transcript is the final one and
+    # the recording isn't re-transcribed after the call. false = always re-transcribe.
+    live_as_final: bool = True
 
     @property
     def storage_path(self) -> Path:

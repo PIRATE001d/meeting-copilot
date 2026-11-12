@@ -194,6 +194,7 @@ async def test_streams_audio_and_drains_on_finish():
     assert sock.controls() == ["Finalize", "CloseStream"]
     assert [e["type"] for e in events] == ["partial", "segment", "segment", "utterance_end"]
     assert sock.closed
+    assert tr.reliable is True  # Deepgram the whole way: its segments become the transcript
 
 
 async def test_keepalive_while_idle(monkeypatch):
@@ -252,6 +253,7 @@ async def test_falls_back_to_whisper_after_failed_reconnect(monkeypatch):
     assert w.offset == 4 * SR and len(w.audio) == len(silence(3)) and w.finished is True
     assert {"type": "status", "state": "listening", "message": "Live preview degraded"} in events
     assert events[-1] == {"type": "segment", "start_ms": 4000, "end_ms": 0, "text": "whisper"}
+    assert tr.reliable is False  # the recording gets re-transcribed after the call
 
 
 async def test_initial_connect_failure_uses_whisper():

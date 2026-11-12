@@ -71,6 +71,9 @@ class Recording(TimestampMixin, Base):
     # Live captions seen by the bot: [{"speaker", "text", "start_ms", "end_ms"}], relative to audio start
     captions: Mapped[list | None] = mapped_column(JSON, nullable=True)
     call_participants: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    # Committed live segments [{"start_ms", "end_ms", "text", "speaker"?, "confidence"?}]. Set when
+    # the live engine was reliable: the pipeline uses them instead of re-transcribing.
+    live_segments: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
 
 class Speaker(Base):

@@ -33,6 +33,10 @@ class LiveTranscriber(Protocol):
     async def finish(self, flush: bool = True) -> None:
         """Stop the engine. With flush, transcribe what is still pending first. Ends events()."""
         ...
+    @property
+    def reliable(self) -> bool:
+        """Good enough to be the meeting's final transcript (no re-transcription after the call)."""
+        ...
     def events(self) -> AsyncIterator[dict]: ...
 
 
@@ -63,6 +67,7 @@ class WhisperLiveTranscriber(_EventQueue):
 
     MIN_WINDOW_S = 6.0
     FORCE_COMMIT_S = 20.0
+    reliable = False  # short windows, no diarization: the batch pass re-transcribes the recording
 
     def __init__(self, language: str | None, hotwords: str | None, stt=None, offset_samples: int = 0):
         super().__init__()

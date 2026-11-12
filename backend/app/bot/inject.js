@@ -42,7 +42,8 @@
     const ctx = new AudioContext({ sampleRate: 16000 })
     mc.ctx = ctx
     mc.mix = ctx.createGain()
-    const proc = ctx.createScriptProcessor(4096, 1, 1)
+    // 2048 samples = 128 ms per chunk: close to the ~100 ms Deepgram suggests for low latency
+    const proc = ctx.createScriptProcessor(2048, 1, 1)
     mc.mix.connect(proc)
     proc.connect(ctx.destination)
     proc.onaudioprocess = (e) => {

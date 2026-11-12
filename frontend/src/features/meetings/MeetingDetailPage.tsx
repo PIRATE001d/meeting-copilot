@@ -13,11 +13,19 @@ import { useCrumb } from '@/lib/store'
 import { cn, fmtDate, fmtDuration } from '@/lib/utils'
 import { CapturePanel } from './CapturePanel'
 import { BotStatusCard } from './NotetakerBot'
+import { LiveTranscriptPanel, useLiveWatch } from './LiveTranscriptPanel'
 import { BOT_ACTIVE } from '@/lib/types'
 import { ReportView } from './ReportView'
 import { TranscriptView, type TranscriptHandle } from './TranscriptView'
 
 const STAGES = ['ingest', 'transcribe', 'diarize', 'extract']
+
+/** Live transcript of a recording running in another tab or device. */
+function RemoteLiveTranscript({ workspaceId, meetingId }: { workspaceId: string; meetingId: string }) {
+  const live = useLiveWatch(workspaceId, meetingId, true)
+  return <LiveTranscriptPanel className="mt-5" segments={live.segments} partial={live.partial}
+    emptyText={live.state === 'live' ? 'Listening. Words appear a second or two after someone speaks.' : 'Connecting to the live transcript…'} />
+}
 
 function pendingItems(items: MeetingItems) {
   const all = [...items.key_points, ...items.decisions, ...items.ideas, ...items.features, ...items.issues, ...items.questions]
@@ -144,10 +152,11 @@ export function MeetingDetailPage() {
 
       {(m.status === 'processing' || (m.status === 'recording' && !botActive)) && (
         <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-7" aria-live="polite">
-          <div className="eyebrow mb-2 flex items-center gap-2 text-primary"><span className="live-dot size-1.5 rounded-full bg-primary" />Processing</div>
+          <div className="eyebrow mb-2 flex items-center gap-2 text-primary"><span className="live-dot size-1.5 rounded-full bg-primary" />{m.status === 'recording' ? 'Live' : 'Processing'}</div>
           <p className="text-[20px] font-semibold tracking-[-0.015em]">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
-          <p className="mt-1 text-sm text-muted-foreground">You can leave this page. Processing carries on in the background and the report opens here when it's ready.</p>
-          <ol className="mt-6 grid gap-4 sm:grid-cols-4">
+          <p className="mt-1 text-sm text-muted-foreground">{m.status === 'recording' ? 'The live transcript follows along below. The report is generated as soon as recording stops.' : "You can leave this page. Processing carries on in the background and the report opens here when it's ready."}</p>
+          {m.status === 'recording' && <RemoteLiveTranscript workspaceId={ws} meetingId={m.id} />}
+          {m.status === 'processing' && <ol className="mt-6 grid gap-4 sm:grid-cols-4">
             {STAGES.map((st, idx) => {
               const cur = STAGES.indexOf(m.processing_stage === 'speakers' ? 'diarize' : m.processing_stage ?? '')
               const pct = idx < cur ? 100 : idx === cur ? Math.max(5, m.processing_progress * 100) : 0
@@ -160,7 +169,7 @@ export function MeetingDetailPage() {
                 </li>
               )
             })}
-          </ol>
+          </ol>}
         </section>
       )}
 

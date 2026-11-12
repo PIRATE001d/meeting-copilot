@@ -1,5 +1,8 @@
 """Meeting processing pipeline: ingest → transcribe → diarize/align → persist → extract.
-Each stage writes its progress to the Meeting row so the UI can show it."""
+Each stage writes its progress to the Meeting row so the UI can show it.
+
+Live recordings whose live transcript was reliable (Recording.live_segments) skip transcribe and
+diarize: those segments, already diarized by Deepgram, are the transcript."""
 
 import asyncio
 import logging
@@ -95,6 +98,7 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
             ).all()
             captions = rec.captions or []
             call_names = rec.call_participants or []
+            live_segments = rec.live_segments or []
             hotwords = ", ".join(dict.fromkeys([p.display_name for p in participants] + call_names)) or None
             original_key = rec.original_key
 
@@ -116,34 +120,11 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
                 m.duration_s = duration
                 await s.commit()
 
-            await set_stage(meeting_id, "transcribe", 0.0)
-            loop = asyncio.get_running_loop()
-            last = [0.0]
+            if live_segments:
+                rows = live_rows(live_segments)
+            else:
+                rows = await _transcribe(meeting_id, wav, language, hotwords)
 
-            def on_progress(p: float):
-                if p - last[0] >= 0.05:
-                    last[0] = p
-                    asyncio.run_coroutine_threadsafe(set_stage(meeting_id, "transcribe", p), loop)
-
-            stt = get_batch_stt()
-            # Deepgram takes regional codes (ar-MA for Darija); whisper only the base code
-            stt_language = language if stt.name == "deepgram" else whisper_language(language)
-            segments = await asyncio.to_thread(stt.transcribe_file, wav, stt_language, on_progress, hotwords)
-
-            await set_stage(meeting_id, "diarize", 0.0)
-            # pyannote is the more accurate diarizer, so it wins when configured. Deepgram's own
-            # speaker numbers are the fallback when it isn't (no HF_TOKEN).
-            diarizer = await asyncio.to_thread(get_diarizer)
-            aligned = None if diarizer.available else provider_speakers(segments)
-            if aligned is None:
-                turns = await asyncio.to_thread(diarizer.diarize, wav, None)
-                aligned = audio.align(segments, turns)
-
-        rows = [
-            (int(sg.start * 1000), int(sg.end * 1000), label, sg.text, sg.language, sg.confidence)
-            for sg, label in aligned
-            if sg.text
-        ]
         if captions:
             # The bot saw Meet's captions, which name each speaker: use them as speaker labels.
             await set_stage(meeting_id, "speakers", 0.5)
@@ -154,6 +135,57 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
     except Exception as e:  # surface every failure on the meeting
         log.exception("processing failed")
         await fail(meeting_id, f"{type(e).__name__}: {e}")
+
+
+Row = tuple[int, int, str | None, str, str | None, float | None]
+
+
+async def _transcribe(meeting_id: uuid.UUID, wav: Path, language: str | None, hotwords: str | None) -> list[Row]:
+    """Batch STT + diarization of the normalized recording → (start_ms, end_ms, label, text, lang, conf)."""
+    await set_stage(meeting_id, "transcribe", 0.0)
+    loop = asyncio.get_running_loop()
+    last = [0.0]
+
+    def on_progress(p: float):
+        if p - last[0] >= 0.05:
+            last[0] = p
+            asyncio.run_coroutine_threadsafe(set_stage(meeting_id, "transcribe", p), loop)
+
+    stt = get_batch_stt()
+    # Deepgram takes regional codes (ar-MA for Darija); whisper only the base code
+    stt_language = language if stt.name == "deepgram" else whisper_language(language)
+    segments = await asyncio.to_thread(stt.transcribe_file, wav, stt_language, on_progress, hotwords)
+
+    await set_stage(meeting_id, "diarize", 0.0)
+    # pyannote is the more accurate diarizer, so it wins when configured. Deepgram's own
+    # speaker numbers are the fallback when it isn't (no HF_TOKEN).
+    diarizer = await asyncio.to_thread(get_diarizer)
+    aligned = None if diarizer.available else provider_speakers(segments)
+    if aligned is None:
+        turns = await asyncio.to_thread(diarizer.diarize, wav, None)
+        aligned = audio.align(segments, turns)
+    return [
+        (int(sg.start * 1000), int(sg.end * 1000), label, sg.text, sg.language, sg.confidence)
+        for sg, label in aligned
+        if sg.text
+    ]
+
+
+def live_rows(live_segments: list[dict]) -> list[Row]:
+    """Segments the live engine (Deepgram streaming) committed during the call → transcript rows.
+    Deepgram's speaker numbers become SPEAKER_00, ... like batch diarization; Meet caption names
+    (bot) replace them afterwards via label_from_captions."""
+    rows: list[Row] = []
+    for sg in sorted(live_segments, key=lambda s: s.get("start_ms", 0)):
+        text = (sg.get("text") or "").strip()
+        if not text:
+            continue
+        spk = sg.get("speaker")
+        conf = sg.get("confidence")
+        rows.append((int(sg["start_ms"]), int(sg.get("end_ms", sg["start_ms"])),
+                     f"SPEAKER_{spk:02d}" if isinstance(spk, int) else None, text, None,
+                     float(conf) if isinstance(conf, int | float) else None))
+    return rows
 
 
 def provider_speakers(segments: list[SttSegment]) -> list[tuple[SttSegment, str | None]] | None:

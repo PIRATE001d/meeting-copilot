@@ -50,7 +50,7 @@
         <li><b>Record this tab's call</b>: captures a Meet / Teams / Zoom web tab plus your mic, no bot in the call</li>
         <li><b>In the room</b>: a laptop mic for in-person meetings</li>
         <li><b>Upload</b> MP3, WAV, M4A, MP4, WebM… or <b>paste</b> a transcript / VTT export</li>
-        <li><b>Live transcript</b> streamed by Deepgram with speaker turns as you talk; the full re-transcription runs when you stop</li>
+        <li><b>Live transcript</b> streamed by Deepgram with speaker turns as you talk; it becomes the meeting transcript, so the report starts the moment you stop</li>
         <li>English, French, Arabic and <b>Moroccan Darija</b>, mixed languages included</li>
       </ul>
     </td>
@@ -116,17 +116,19 @@ sequenceDiagram
     Bot->>Meet: Chat: “I'm taking notes…” · turn on captions
     loop During the call
         Meet-->>Bot: Participants' audio + live captions (who's speaking)
-        Bot->>App: Stream audio over WebSocket
+        Bot->>App: Stream ~128 ms audio chunks + captions over WebSocket
+        App-->>You: Live transcript with speaker names (Deepgram streaming)
     end
     Note over Bot,Meet: Everyone left · removed · 5 min of silence · 4 h max
     Bot->>App: Leave → send captions
-    App->>App: Whisper or Deepgram → speaker names from captions → AI report
+    App->>App: Live transcript → speaker names from captions → AI report
     App-->>You: Report + draft tasks to review
 ```
 
 - **Visible, never hidden**: it joins under its own name, announces itself in the chat, and anyone can remove it.
 - **Real speaker names**: it reads Meet's live captions, so the transcript says *Mohamed* instead of *Speaker 1*, and people seen in the call become meeting participants automatically.
 - **Leaves on its own**: when everyone else has gone (participant count), after 5 minutes of silence, or after 4 hours.
+- **Live transcript in the app**: while the bot is in the call, the meeting page shows what's being said with the speakers' Meet names, a second or two behind. Anyone with the meeting open can follow along.
 - **Live status in the app**: Starting → Joining → Waiting to be admitted → Taking notes → Done, with a **Remove bot** button.
 
 > [!NOTE]
@@ -155,7 +157,7 @@ flowchart LR
 ```
 
 1. **Capture.** The bot (or your browser) streams audio to the server, which forwards it to Deepgram for a live transcript with speaker turns in well under a second. Without a Deepgram key, a local Whisper rolling window does the live preview instead.
-2. **Transcribe.** When the call ends, the full recording is re-transcribed with word timestamps: by Whisper **on your machine** (default) or by Deepgram (`BATCH_STT=deepgram`). Speakers are named from Meet's captions (bot) or separated by diarization. This batch pass is the record of truth; the live text is only a preview.
+2. **Transcribe.** Audio is transcribed live by Deepgram streaming while the call runs, and that live transcript becomes the meeting transcript: no second pass, so the report starts right after the call. Speakers are named from Meet's captions (bot) or Deepgram's diarization. The audio is still stored for playback. If the live stream wasn't reliable (Deepgram fell back to local whisper, `LIVE_STT=whisper`, or `LIVE_AS_FINAL=false`), the recording is re-transcribed instead: by Whisper **on your machine** (default) or by Deepgram (`BATCH_STT=deepgram`).
 3. **Extract.** An LLM reads the transcript in overlapping windows and proposes structured items as strict JSON.
 4. **Verify.** Deterministic code checks every proposal against the transcript before anything is saved.
 5. **Review.** Everything lands as *pending*. Approve in bulk or edit; only approved tasks reach the board.
@@ -299,6 +301,7 @@ Recording is always visible and started by you. Let participants know they're be
 | `DEEPGRAM_API_KEY` | Enables Deepgram. Empty = everything runs on local Whisper. |
 | `DEEPGRAM_MODEL` / `DEEPGRAM_LANGUAGE` / `DEEPGRAM_DIARIZE` | `nova-3`, `multi` (code-switching) and `true` by default. A meeting's own language setting overrides `DEEPGRAM_LANGUAGE`. |
 | `LIVE_STT` | `deepgram` (default; falls back to Whisper without a key or connection) or `whisper` for the live preview. |
+| `LIVE_AS_FINAL` | `true` (default): a reliable Deepgram live transcript is the final transcript, no re-transcription after the call. `false` always re-transcribes. |
 | `BATCH_STT` | `whisper` (default, local) or `deepgram` for the full re-transcription of recordings. |
 | `WHISPER_MODEL` | `tiny` → `large-v3`. `small` is a good CPU default. `WHISPER_DEVICE=mps` tries Apple-GPU acceleration. |
 | `HF_TOKEN` | Enables speaker diarization (pyannote). Accept the [model terms](https://huggingface.co/pyannote/speaker-diarization-3.1), then `cd backend && uv sync --extra diarization`. Without it, audio is attributed to “Unknown Speaker”. |
