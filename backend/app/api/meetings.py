@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
@@ -328,3 +329,63 @@ async def get_audio(workspace_id: uuid.UUID, meeting_id: uuid.UUID, me: Viewer, 
     if path is None or not path.exists():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Audio not available")
     return FileResponse(path, media_type="audio/wav")
+
+
+# ---------- notetaker bot ----------
+
+BOT_ACTIVE = ("queued", "launching", "joining", "waiting_admission", "in_call", "leaving")
+
+
+class BotIn(BaseModel):
+    meet_url: str = Field(min_length=10, max_length=500)
+    bot_name: str | None = Field(default=None, max_length=60)
+
+
+class BotOut(BaseModel):
+    meet_url: str | None
+    bot_name: str | None
+    bot_status: str | None
+    bot_error: str | None
+    status: str
+
+
+@router.post("/{meeting_id}/bot", response_model=BotOut, status_code=202)
+async def send_bot(workspace_id: uuid.UUID, meeting_id: uuid.UUID, body: BotIn, me: Member, session: SessionDep):
+    from app.bot.meet_bot import normalize_meet_url
+    from app.core.security import create_access_token
+
+    m = await get_meeting(session, workspace_id, meeting_id)
+    if m.bot_status in BOT_ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A notetaker is already working on this meeting")
+    _ensure_idle(m)
+    try:
+        url = normalize_meet_url(body.meet_url)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
+    s = get_settings()
+    m.meet_url, m.bot_name = url, (body.bot_name or s.bot_default_name).strip()
+    m.bot_status, m.bot_error = "queued", None
+    activity.log(session, workspace_id=workspace_id, actor_user_id=me.user_id, entity_type="meeting",
+                 entity_id=m.id, action="bot_sent", diff={"meet_url": {"from": None, "to": url}})
+    await session.commit()
+    # The bot streams as the user who sent it; the token lives as long as the longest meeting.
+    token = create_access_token(me.user_id, minutes=int(s.bot_max_hours * 60) + 30)
+    await queue.submit("run_bot", str(meeting_id), str(workspace_id), url, m.bot_name, token)
+    return BotOut(meet_url=m.meet_url, bot_name=m.bot_name, bot_status=m.bot_status, bot_error=None, status=m.status)
+
+
+@router.delete("/{meeting_id}/bot", response_model=BotOut)
+async def remove_bot(workspace_id: uuid.UUID, meeting_id: uuid.UUID, me: Member, session: SessionDep):
+    from app.workers.bot import stop_key
+
+    m = await get_meeting(session, workspace_id, meeting_id)
+    if m.bot_status not in BOT_ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "No notetaker is active on this meeting")
+    await (await queue.pool()).set(stop_key(str(meeting_id)), "1", ex=6 * 3600)
+    if m.bot_status == "queued":
+        m.bot_status = "failed"
+        m.bot_error = "Cancelled"
+    else:
+        m.bot_status = "leaving"
+    await session.commit()
+    return BotOut(meet_url=m.meet_url, bot_name=m.bot_name, bot_status=m.bot_status, bot_error=m.bot_error, status=m.status)

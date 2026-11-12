@@ -11,6 +11,8 @@ import { onError, useBulkReview, useInvalidate, useItems, useMeeting, useWs } fr
 import type { EvidenceItem, MeetingItems } from '@/lib/types'
 import { fmtDate, fmtDuration } from '@/lib/utils'
 import { CapturePanel } from './CapturePanel'
+import { BotStatusCard } from './NotetakerBot'
+import { BOT_ACTIVE } from '@/lib/types'
 import { ReportView } from './ReportView'
 import { TranscriptView, type TranscriptHandle } from './TranscriptView'
 
@@ -115,11 +117,13 @@ export function MeetingDetailPage() {
         </Card>
       )}
 
-      {(m.status === 'draft' || (m.status === 'failed' && !m.duration_s)) && (
-        <CapturePanel meetingId={m.id} onStarted={() => qc.invalidateQueries({ queryKey: ['meeting'] })} />
+      {m.bot_status && BOT_ACTIVE.includes(m.bot_status) && <div className="mb-6"><BotStatusCard meeting={m} /></div>}
+
+      {(m.status === 'draft' || (m.status === 'failed' && !m.duration_s)) && !(m.bot_status && BOT_ACTIVE.includes(m.bot_status)) && (
+        <CapturePanel meeting={m} onStarted={() => qc.invalidateQueries({ queryKey: ['meeting'] })} />
       )}
 
-      {(m.status === 'processing' || m.status === 'recording') && (
+      {(m.status === 'processing' || (m.status === 'recording' && !(m.bot_status && BOT_ACTIVE.includes(m.bot_status)))) && (
         <Card className="p-6">
           <p className="font-medium">{m.status === 'recording' ? 'Recording in progress in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
           <p className="mt-1 text-sm text-muted-foreground">You can leave this page; processing continues in the background.</p>

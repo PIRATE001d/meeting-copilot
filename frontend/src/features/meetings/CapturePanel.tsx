@@ -1,4 +1,4 @@
-import { FileAudio, FileText, MonitorSpeaker, UploadCloud, Users } from 'lucide-react'
+import { Bot, FileAudio, FileText, MonitorSpeaker, UploadCloud, Users } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Card, Textarea } from '@/components/ui/core'
@@ -6,14 +6,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overla
 import { api, uploadWithProgress } from '@/lib/api'
 import { useWs } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import type { Meeting } from '@/lib/types'
 import { LiveRecorder } from './LiveRecorder'
+import { SendBotForm } from './NotetakerBot'
 
 const EXAMPLE = `[00:00:05] Ahmed: We need to implement authentication.
 [00:00:12] Mohamed: I think Google login would be better.
 [00:00:20] Ahmed: Agreed. Let's include Google authentication in the next release.
 [00:00:28] Youssef: I can handle the backend.`
 
-export function CapturePanel({ meetingId, onStarted }: { meetingId: string; onStarted: () => void }) {
+export function CapturePanel({ meeting, onStarted }: { meeting: Meeting; onStarted: () => void }) {
+  const meetingId = meeting.id
   const ws = useWs()
   const [progress, setProgress] = useState<number | null>(null)
   const [drag, setDrag] = useState(false)
@@ -51,10 +54,11 @@ export function CapturePanel({ meetingId, onStarted }: { meetingId: string; onSt
   return (
     <Card className="p-5">
       <h2 className="font-semibold">Add the meeting content</h2>
-      <p className="mb-4 mt-0.5 text-sm text-muted-foreground">Take notes on a Google Meet call, a meeting in the room, or a recording you already have.</p>
-      <Tabs defaultValue="call">
+      <p className="mb-4 mt-0.5 text-sm text-muted-foreground">Send the notetaker into your Google Meet, record a meeting in the room, or use a recording you already have.</p>
+      <Tabs defaultValue="bot">
         <TabsList className="mb-4">
-          <TabsTrigger value="call"><MonitorSpeaker className="size-4" /> Online call (Meet)</TabsTrigger>
+          <TabsTrigger value="bot"><Bot className="size-4" /> Send notetaker</TabsTrigger>
+          <TabsTrigger value="call"><MonitorSpeaker className="size-4" /> Record this tab's call</TabsTrigger>
           <TabsTrigger value="room"><Users className="size-4" /> In the room</TabsTrigger>
           <TabsTrigger value="upload"><UploadCloud className="size-4" /> Upload recording</TabsTrigger>
           <TabsTrigger value="text"><FileText className="size-4" /> Paste transcript</TabsTrigger>
@@ -81,6 +85,9 @@ export function CapturePanel({ meetingId, onStarted }: { meetingId: string; onSt
               </div>
             )}
           </div>
+        </TabsContent>
+        <TabsContent value="bot">
+          <SendBotForm meeting={meeting} />
         </TabsContent>
         <TabsContent value="call">
           <LiveRecorder mode="call" workspaceId={ws} meetingId={meetingId} onDone={onStarted} />

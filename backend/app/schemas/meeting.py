@@ -51,6 +51,10 @@ class MeetingOut(ORM):
     processing_progress: float
     error: str | None
     duration_s: float | None
+    meet_url: str | None = None
+    bot_name: str | None = None
+    bot_status: str | None = None
+    bot_error: str | None = None
     created_at: datetime
     participants: list[ParticipantOut] = []
 
@@ -63,6 +67,7 @@ class MeetingListItem(ORM):
     status: str
     processing_stage: str | None
     duration_s: float | None
+    bot_status: str | None = None
     created_at: datetime
     task_count: int = 0
     pending_review: int = 0

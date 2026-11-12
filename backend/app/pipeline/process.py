@@ -92,7 +92,9 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
             participants = (
                 await s.scalars(select(MeetingParticipant).where(MeetingParticipant.meeting_id == meeting_id))
             ).all()
-            hotwords = ", ".join(p.display_name for p in participants) or None
+            captions = rec.captions or []
+            call_names = rec.call_participants or []
+            hotwords = ", ".join(dict.fromkeys([p.display_name for p in participants] + call_names)) or None
             original_key = rec.original_key
 
         await set_stage(meeting_id, "ingest", 0.0, status="processing", error=None)
@@ -130,19 +132,59 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
             turns = await asyncio.to_thread(diarizer.diarize, wav, None)
             aligned = audio.align(segments, turns)
 
-        await _persist_segments(
-            meeting_id,
-            [
-                (int(sg.start * 1000), int(sg.end * 1000), label, sg.text, sg.language, sg.confidence)
-                for sg, label in aligned
-                if sg.text
-            ],
-            labels_are_names=False,
-        )
+        rows = [
+            (int(sg.start * 1000), int(sg.end * 1000), label, sg.text, sg.language, sg.confidence)
+            for sg, label in aligned
+            if sg.text
+        ]
+        if captions:
+            # The bot saw Meet's captions, which name each speaker: use them as speaker labels.
+            await set_stage(meeting_id, "speakers", 0.5)
+            rows = label_from_captions(rows, captions)
+            await ensure_participants(meeting_id, [r[2] for r in rows if r[2]])
+        await _persist_segments(meeting_id, rows, labels_are_names=bool(captions))
         await _after_transcript(meeting_id, run_extract)
     except Exception as e:  # surface every failure on the meeting
         log.exception("processing failed")
         await fail(meeting_id, f"{type(e).__name__}: {e}")
+
+
+def label_from_captions(rows, captions: list[dict]):
+    """rows: (start_ms, end_ms, label, text, lang, conf). Caption speaker wins when it matches;
+    otherwise keep the diarization label (or unknown)."""
+    from app.bot.captions import speaker_for_segment
+
+    out = []
+    for start, end, label, text, lang, conf in rows:
+        name = speaker_for_segment(start, end, text, captions)
+        out.append((start, end, name or label, text, lang, conf))
+    return out
+
+
+async def ensure_participants(meeting_id: uuid.UUID, names: list[str]) -> None:
+    """Add people seen in the call as meeting participants, linked to workspace members when the
+    name clearly matches one (e.g. caption "Mohamed Bencheikh" → member "Mohamed")."""
+    from app.models import WorkspaceMember
+    from app.pipeline.extract.assignees import Person, Roster
+
+    async with db.sessionmaker()() as s:
+        meeting = await s.get(Meeting, meeting_id)
+        parts = list((await s.scalars(select(MeetingParticipant).where(MeetingParticipant.meeting_id == meeting_id))).all())
+        members = (await s.scalars(select(WorkspaceMember).where(WorkspaceMember.workspace_id == meeting.workspace_id))).all()
+        roster = Roster([Person(m.id, m.display_name, list(m.aliases or [])) for m in members])
+        for name in dict.fromkeys(names):
+            if name.startswith("SPEAKER_") or match_participant(name, parts):
+                continue
+            res = roster.resolve(name)
+            linked = next((p for p in parts if res.member_id and p.member_id == res.member_id), None)
+            if linked:
+                if name not in linked.aliases:
+                    linked.aliases = [*linked.aliases, name]  # the caption name now matches this participant
+                continue
+            p = MeetingParticipant(meeting_id=meeting_id, display_name=name, member_id=res.member_id, aliases=[])
+            s.add(p)
+            parts.append(p)
+        await s.commit()
 
 
 async def process_imported_transcript(meeting_id: uuid.UUID, segments: list[ImportedSegment]) -> None:

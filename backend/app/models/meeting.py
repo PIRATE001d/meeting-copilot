@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -34,6 +34,11 @@ class Meeting(TimestampMixin, Base):
     processing_progress: Mapped[float] = mapped_column(Float, default=0.0)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     duration_s: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Notetaker bot (joins the call as a participant)
+    meet_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    bot_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    bot_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    bot_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     participants: Mapped[list["MeetingParticipant"]] = relationship(
         back_populates="meeting", cascade="all, delete-orphan"
@@ -62,7 +67,10 @@ class Recording(TimestampMixin, Base):
     mime: Mapped[str] = mapped_column(String(100))
     size_bytes: Mapped[int] = mapped_column(Integer, default=0)
     duration_s: Mapped[float | None] = mapped_column(Float, nullable=True)
-    source: Mapped[str] = mapped_column(String(16), default="upload")  # upload | live_mic
+    source: Mapped[str] = mapped_column(String(16), default="upload")  # upload | live_mic | bot
+    # Live captions seen by the bot: [{"speaker", "text", "start_ms", "end_ms"}], relative to audio start
+    captions: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    call_participants: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
 
 class Speaker(Base):

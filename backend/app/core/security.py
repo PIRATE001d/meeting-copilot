@@ -25,14 +25,14 @@ def verify_password(hashed: str, password: str) -> bool:
         return False
 
 
-def create_access_token(user_id: uuid.UUID) -> str:
+def create_access_token(user_id: uuid.UUID, minutes: int | None = None) -> str:
     s = get_settings()
     now = datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "type": "access",
         "iat": now,
-        "exp": now + timedelta(minutes=s.access_token_minutes),
+        "exp": now + timedelta(minutes=minutes or s.access_token_minutes),
     }
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
 

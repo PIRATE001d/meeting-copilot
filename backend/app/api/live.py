@@ -54,6 +54,8 @@ class LiveSession:
         self.paused = False
         self.busy = False
         self.stt = get_stt()
+        self.captions: list[dict] | None = None  # sent by the notetaker bot
+        self.call_participants: list[str] | None = None
 
     @property
     def total_samples(self) -> int:
@@ -99,7 +101,8 @@ class LiveSession:
 
 
 async def _auth(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
-    token = ws.query_params.get("token") or ws.cookies.get(ACCESS_COOKIE)
+    auth = ws.headers.get("authorization", "")
+    token = (auth[7:].strip() if auth.lower().startswith("bearer ") else None) or ws.query_params.get("token") or ws.cookies.get(ACCESS_COOKIE)
     user_id = decode_access_token(token) if token else None
     if not user_id:
         return None
@@ -151,6 +154,10 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
                 elif ctrl in ("resume", "start"):
                     sess.paused = False
                     await sess.send({"type": "status", "state": "listening"})
+                elif ctrl == "captions":
+                    body = json.loads(msg["text"])
+                    sess.captions = [c for c in body.get("items", []) if isinstance(c, dict)][:20000]
+                    sess.call_participants = [str(n) for n in body.get("participants", [])][:200]
                 elif ctrl == "stop":
                     stopped = True
                     break
@@ -168,7 +175,8 @@ async def live(ws: WebSocket, workspace_id: uuid.UUID, meeting_id: uuid.UUID):
         await sess.send({"type": "status", "state": "done", "message": "No audio captured"})
         await _close(ws)
         return
-    rec_id = await _store_recording(meeting_id, bytes(sess.pcm))
+    source = "bot" if ws.query_params.get("source") == "bot" else "live_mic"
+    rec_id = await _store_recording(meeting_id, bytes(sess.pcm), source, sess.captions, sess.call_participants)
     async with db.sessionmaker()() as s:
         m = await s.get(Meeting, meeting_id)
         m.status, m.processing_stage, m.processing_progress = "processing", "queued", 0.0
@@ -194,7 +202,8 @@ async def _set_status(meeting_id: uuid.UUID, status: str):
         await s.commit()
 
 
-async def _store_recording(meeting_id: uuid.UUID, pcm: bytes) -> uuid.UUID:
+async def _store_recording(meeting_id: uuid.UUID, pcm: bytes, source: str = "live_mic",
+                           captions: list | None = None, participants: list | None = None) -> uuid.UUID:
     rec_id = uuid.uuid4()
     key = f"meetings/{meeting_id}/{rec_id}_original.wav"
     with tempfile.TemporaryDirectory() as tmp:
@@ -207,6 +216,7 @@ async def _store_recording(meeting_id: uuid.UUID, pcm: bytes) -> uuid.UUID:
         await get_storage().put_file(key, path)
     async with db.sessionmaker()() as s:
         s.add(Recording(id=rec_id, meeting_id=meeting_id, original_key=key, filename="live-recording.wav",
-                        mime="audio/wav", size_bytes=len(pcm) + 44, source="live_mic"))
+                        mime="audio/wav", size_bytes=len(pcm) + 44, source=source,
+                        captions=captions, call_participants=participants))
         await s.commit()
     return rec_id

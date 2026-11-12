@@ -15,10 +15,13 @@ export interface Meeting {
   status: 'draft' | 'recording' | 'processing' | 'ready' | 'failed'
   processing_stage: string | null; processing_progress: number; error: string | null
   duration_s: number | null; created_at: string; participants: Participant[]
+  meet_url: string | null; bot_name: string | null; bot_status: BotStatus | null; bot_error: string | null
 }
+export type BotStatus = 'queued' | 'launching' | 'joining' | 'waiting_admission' | 'in_call' | 'leaving' | 'done' | 'failed'
+export const BOT_ACTIVE: BotStatus[] = ['queued', 'launching', 'joining', 'waiting_admission', 'in_call', 'leaving']
 export interface MeetingListItem {
   id: string; title: string; project_id: string | null; scheduled_at: string | null; status: Meeting['status']
-  processing_stage: string | null; duration_s: number | null; created_at: string; task_count: number; pending_review: number
+  processing_stage: string | null; duration_s: number | null; bot_status: BotStatus | null; created_at: string; task_count: number; pending_review: number
 }
 
 export interface Speaker {

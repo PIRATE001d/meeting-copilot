@@ -1,4 +1,4 @@
-.PHONY: setup infra migrate api worker web dev test sample
+.PHONY: setup infra migrate api worker bot web dev test sample bot-login bot-use-profile
 
 setup:            ## install backend + frontend dependencies
 	cd backend && uv sync
@@ -17,12 +17,21 @@ api:              ## FastAPI on :8010
 worker:           ## background pipeline worker (transcription + AI)
 	cd backend && uv run arq app.workers.main.WorkerSettings
 
+bot:              ## notetaker bot worker (joins Google Meet calls)
+	cd backend && uv run arq app.workers.bot.BotWorkerSettings
+
+bot-login:        ## optional: sign the bot's Chrome profile into its own Google account
+	cd backend && uv run python -m app.bot.login
+
+bot-use-profile:  ## or: copy an existing signed-in Chrome profile, e.g. make bot-use-profile NAME="MohamedAiNoteTaker"
+	cd backend && uv run python -m app.bot.use_profile "$(NAME)"
+
 web:              ## frontend on :5180
 	cd frontend && npm run dev
 
 dev: infra migrate ## run everything (Ctrl-C stops all)
 	@trap 'kill 0' INT TERM; \
-	$(MAKE) api & $(MAKE) worker & $(MAKE) web & wait
+	$(MAKE) api & $(MAKE) worker & $(MAKE) bot & $(MAKE) web & wait
 
 test:
 	cd backend && uv run pytest -q

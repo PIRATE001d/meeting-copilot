@@ -45,6 +45,17 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 1024
 
+    # Notetaker bot
+    api_internal_url: str = "http://127.0.0.1:8010"  # how the bot reaches this API
+    bot_default_name: str = "Meeting Copilot Notetaker"
+    bot_headless: bool = True
+    bot_profile_dir: str = "./data/bot-profile"  # Chrome profile (sign-in persists here)
+    bot_admit_timeout_s: int = 600
+    bot_alone_timeout_s: int = 120
+    bot_silence_timeout_s: int = 300  # leave if the call has been silent this long
+    bot_max_hours: float = 4
+    bot_max_concurrent: int = 3
+
     @property
     def storage_path(self) -> Path:
         p = Path(self.storage_dir)

@@ -15,11 +15,20 @@ def redis_settings() -> RedisSettings:
     return RedisSettings.from_dsn(get_settings().redis_url)
 
 
-async def _arq_enqueue(job: str, *args) -> None:
+BOT_QUEUE = "mc:bots"
+BOT_JOBS = {"run_bot"}
+
+
+async def pool() -> ArqRedis:
     global _pool
     if _pool is None:
         _pool = await create_pool(redis_settings())
-    await _pool.enqueue_job(job, *args)
+    return _pool
+
+
+async def _arq_enqueue(job: str, *args) -> None:
+    # The bot runs as long as the meeting, so it has its own queue and worker.
+    await (await pool()).enqueue_job(job, *args, _queue_name=BOT_QUEUE if job in BOT_JOBS else None)
 
 
 enqueue: Enqueue = _arq_enqueue

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
 import { useApp } from './store'
+import { BOT_ACTIVE } from './types'
 import type {
   Activity, Comment, Meeting, MeetingItems, MeetingListItem, Member, Overview, Project, Report, SearchResult,
   Task, Transcript, User, Workspace,
@@ -42,7 +43,7 @@ export function useMeetings() {
   return useQuery({
     queryKey: ['meetings', ws],
     queryFn: () => api<MeetingListItem[]>(`/workspaces/${ws}/meetings`),
-    refetchInterval: (q) => (q.state.data?.some((m) => m.status === 'processing') ? 3000 : false),
+    refetchInterval: (q) => (q.state.data?.some((m) => m.status === 'processing' || m.status === 'recording' || BOT_ACTIVE.includes(m.bot_status as never)) ? 3000 : false),
   })
 }
 
@@ -51,7 +52,7 @@ export function useMeeting(id: string) {
   return useQuery({
     queryKey: ['meeting', ws, id],
     queryFn: () => api<Meeting>(`/workspaces/${ws}/meetings/${id}`),
-    refetchInterval: (q) => (['processing', 'recording'].includes(q.state.data?.status ?? '') ? 2000 : false),
+    refetchInterval: (q) => (['processing', 'recording'].includes(q.state.data?.status ?? '') || BOT_ACTIVE.includes(q.state.data?.bot_status as never) ? 2000 : false),
   })
 }
 
