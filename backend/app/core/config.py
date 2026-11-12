@@ -43,6 +43,15 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "int8"
     hf_token: str | None = None
 
+    # Deepgram (shared by live streaming and the batch provider; keep in sync with live.py's block)
+    deepgram_api_key: str | None = None
+    deepgram_model: str = "nova-3"
+    deepgram_language: str = "multi"
+    deepgram_diarize: bool = True
+
+    # Batch STT for stored recordings: whisper (local) | deepgram (needs DEEPGRAM_API_KEY)
+    batch_stt: str = "whisper"
+
     max_upload_mb: int = 1024
 
     # Notetaker bot
