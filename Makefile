@@ -1,4 +1,4 @@
-.PHONY: setup infra migrate api worker bot web dev test sample bot-login bot-use-profile
+.PHONY: setup infra migrate api worker bot web dev test sample sample-darija bot-login bot-use-profile
 
 setup:            ## install backend + frontend dependencies
 	cd backend && uv sync
@@ -39,3 +39,6 @@ test:
 
 sample:           ## generate samples/sample_meeting.wav with macOS voices
 	scripts/make_sample_meeting.sh
+
+sample-darija:    ## generate samples/darija_meeting.wav, a meeting fully in Moroccan Darija
+	scripts/make_darija_meeting.sh
