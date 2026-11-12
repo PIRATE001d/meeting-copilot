@@ -74,20 +74,27 @@ class DeepgramEventMapper:
     - Results, is_final=false → partial (replaces the previous partial)
     - Results, is_final=true → segment(s); split into one segment per speaker run when diarized
     - Results with speech_final=true, or UtteranceEnd → utterance_end (once per utterance)
+
+    Deepgram sometimes never confirms what its interim results showed (common with `multi` on
+    Arabic/Darija): the final for that audio comes back empty, or the utterance just ends. The last
+    partial then becomes the segment, so text a viewer saw never vanishes from the transcript.
     """
 
     def __init__(self):
         self.offset_ms = 0  # recording time at which the current connection's audio starts
         self._open = False  # text was emitted since the last utterance_end
+        self._pending: dict | None = None  # last partial, as a segment, not yet covered by a final
 
     def _ms(self, seconds: float) -> int:
         return self.offset_ms + round(seconds * 1000)
 
     def close_utterance(self) -> list[dict]:
+        out = [self._pending] if self._pending else []
+        self._pending = None
         if not self._open:
-            return []
+            return out
         self._open = False
-        return [{"type": "utterance_end"}]
+        return out + [{"type": "utterance_end"}]
 
     def map(self, msg: dict) -> list[dict]:
         kind = msg.get("type")
@@ -114,7 +121,14 @@ class DeepgramEventMapper:
                     ev["speaker"] = spk
                 out.append(ev)
                 self._open = True
+                end = words[-1]["end"] if words else start + float(msg.get("duration") or 0.0)
+                self._pending = self._segment(words[0]["start"] if words else start, end, text,
+                                              _speaker(words), alt.get("confidence"))
             return out
+        pending, self._pending = self._pending, None
+        if not text and pending:  # the final dropped what the partial showed: keep the partial
+            out.append(pending)
+            self._open = True
         if text:
             runs = _speaker_runs(words) if words else []
             if len(runs) <= 1:  # one speaker: keep Deepgram's formatted transcript as is

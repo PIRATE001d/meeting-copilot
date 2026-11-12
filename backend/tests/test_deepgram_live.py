@@ -48,6 +48,37 @@ def test_mapper_on_recorded_stream():
     ]
 
 
+def _partial(text: str, start: float, end: float, speaker: int = 0) -> dict:
+    return {"type": "Results", "start": start, "duration": end - start, "is_final": False, "speech_final": False,
+            "channel": {"alternatives": [{"transcript": text, "confidence": 0.7, "words": [
+                {"word": text, "start": start, "end": end, "speaker": speaker}]}]}}
+
+
+def test_mapper_keeps_partials_the_final_dropped():
+    """Deepgram showed text as a partial but its final came back empty: the partial is kept."""
+    m = DeepgramEventMapper()
+    empty_final = {"type": "Results", "start": 0.0, "duration": 2.0, "is_final": True, "speech_final": True,
+                   "channel": {"alternatives": [{"transcript": "", "confidence": 0.0, "words": []}]}}
+    m.map(_partial("السلام", 0.2, 0.8))
+    assert m.map(empty_final) == [
+        {"type": "segment", "start_ms": 200, "end_ms": 800, "text": "السلام", "speaker": 0, "confidence": 0.7},
+        {"type": "utterance_end"},
+    ]
+    # the utterance ends with only a partial: it is kept before the utterance closes
+    m.map(_partial("labas", 3.0, 3.5, speaker=1))
+    assert m.map({"type": "UtteranceEnd", "last_word_end": 3.5}) == [
+        {"type": "segment", "start_ms": 3000, "end_ms": 3500, "text": "labas", "speaker": 1, "confidence": 0.7},
+        {"type": "utterance_end"},
+    ]
+    # a real final replaces the partial: no duplicate
+    m.map(_partial("ok", 5.0, 5.2))
+    final = {"type": "Results", "start": 5.0, "duration": 1.0, "is_final": True, "speech_final": False,
+             "channel": {"alternatives": [{"transcript": "Ok.", "confidence": 0.9, "words": [
+                 {"word": "ok", "punctuated_word": "Ok.", "start": 5.0, "end": 5.3, "speaker": 0}]}]}}
+    assert [e["text"] for e in m.map(final)] == ["Ok."]
+    assert m.map({"type": "UtteranceEnd", "last_word_end": 5.3}) == [{"type": "utterance_end"}]
+
+
 def test_mapper_offset_and_no_diarization():
     m = DeepgramEventMapper()
     m.offset_ms = 60_000  # second connection, started one minute into the recording
@@ -232,7 +263,10 @@ async def test_reconnects_once_and_keeps_timestamps_aligned(monkeypatch):
         {"type": "segment", "start_ms": 12_500, "end_ms": 13_000, "text": "after", "confidence": 0.9},
         {"type": "utterance_end"},
     ]
-    assert events[:2] == [{"type": "partial", "start_ms": 520, "text": "hello every", "speaker": 0},
+    # the partial open when the socket dropped is kept, then the utterance closes
+    assert events[:3] == [{"type": "partial", "start_ms": 520, "text": "hello every", "speaker": 0},
+                          {"type": "segment", "start_ms": 520, "end_ms": 1020, "text": "hello every",
+                           "speaker": 0, "confidence": 0.91},
                           {"type": "utterance_end"}]
 
 
