@@ -6,9 +6,19 @@ Protocol (shared with the future browser extension and desktop app):
     text frames (JSON): {"type": "start"} | {"type": "pause"} | {"type": "resume"} | {"type": "stop"}
   server → client
     {"type": "status", "state": "listening|paused|finalizing|done|error", "message"?: str}
-    {"type": "segment", "start_ms": int, "end_ms": int, "text": str}      (committed)
-    {"type": "partial", "start_ms": int, "text": str}                    (may still change)
+    {"type": "segment", "start_ms": int, "end_ms": int, "text": str,
+     "speaker"?: int, "confidence"?: float}                              (committed)
+    {"type": "partial", "start_ms": int, "text": str, "speaker"?: int}  (may still change; replaces
+                                                                          the previous partial)
+    {"type": "utterance_end"}                (optional: the speaker paused; lets the UI break turns)
     {"type": "done", "meeting_id": str}
+
+  `speaker` is a per-session diarization index (0, 1, ...) and only appears when the live engine
+  diarizes (Deepgram). Clients must ignore unknown fields and message types. Timestamps are
+  relative to the start of the stored recording (paused audio is not part of it).
+
+Engine: LIVE_STT=deepgram streams to Deepgram (needs DEEPGRAM_API_KEY); otherwise, or when Deepgram
+is unreachable, a local faster-whisper rolling window is used (see app/providers/stt/live.py).
 
 Live text is a preview. On stop, the full recording is stored and goes through the batch pipeline
 (re-transcription with word timestamps, diarization, extraction), which becomes the record of truth.

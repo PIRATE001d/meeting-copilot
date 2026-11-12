@@ -129,5 +129,26 @@ class WhisperLiveTranscriber(_EventQueue):
             self.busy = False
 
 
+_warned_no_key = False
+
+
 def make_live_transcriber(language: str | None, participant_names: list[str]) -> LiveTranscriber:
+    """Pick the engine from LIVE_STT. `language` is the meeting's language hint (None = auto)."""
+    global _warned_no_key
+    from app.core.config import get_settings
+
+    s = get_settings()
+    engine = (s.live_stt or "whisper").strip().lower()
+    if engine == "deepgram":
+        if s.deepgram_api_key:
+            from app.providers.stt.deepgram_live import DeepgramLiveTranscriber
+
+            return DeepgramLiveTranscriber(
+                s.deepgram_api_key, language or s.deepgram_language, participant_names,
+                model=s.deepgram_model, diarize=s.deepgram_diarize, whisper_language=language)
+        if not _warned_no_key:
+            log.warning("LIVE_STT=deepgram but DEEPGRAM_API_KEY is empty; using whisper for live preview")
+            _warned_no_key = True
+    elif engine != "whisper":
+        log.warning("unknown LIVE_STT=%r; using whisper for live preview", s.live_stt)
     return WhisperLiveTranscriber(language, ", ".join(participant_names) or None)

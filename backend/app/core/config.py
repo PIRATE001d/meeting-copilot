@@ -43,6 +43,12 @@ class Settings(BaseSettings):
     whisper_compute_type: str = "int8"
     hf_token: str | None = None
 
+    # Deepgram (shared by live streaming and the batch provider; keep in sync with live.py's block)
+    deepgram_api_key: str | None = None
+    deepgram_model: str = "nova-3"
+    deepgram_language: str = "multi"
+    deepgram_diarize: bool = True
+
     max_upload_mb: int = 1024
 
     # Notetaker bot
@@ -55,6 +61,10 @@ class Settings(BaseSettings):
     bot_silence_timeout_s: int = 300  # leave if the call has been silent this long
     bot_max_hours: float = 4
     bot_max_concurrent: int = 3
+
+    # Live transcription engine for /live: deepgram (streaming, needs DEEPGRAM_API_KEY; falls back
+    # to whisper without one) | whisper (local rolling window)
+    live_stt: str = "deepgram"
 
     @property
     def storage_path(self) -> Path:
