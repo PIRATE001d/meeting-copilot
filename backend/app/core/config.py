@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     llm_rpm: int = 15
     llm_window_tokens: int = 6000
+    # Reasoning models (e.g. Nemotron) can spend the whole max_tokens budget thinking and return
+    # no answer on a full transcript window. "off" disables reasoning; low|medium|high sets an
+    # effort; empty string sends nothing and leaves the model's default.
+    llm_reasoning: str = "off"
 
     whisper_model: str = "small"
     whisper_device: str = "cpu"
