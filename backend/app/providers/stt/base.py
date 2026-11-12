@@ -11,6 +11,7 @@ class Word:
     end: float
     text: str
     probability: float = 1.0
+    speaker: int | None = None  # set by providers that diarize (Deepgram); None otherwise
 
 
 @dataclass
@@ -21,6 +22,9 @@ class SttSegment:
     language: str | None = None
     confidence: float | None = None
     words: list[Word] = field(default_factory=list)
+    # Provider-side speaker number (Deepgram `diarize=true`). When every segment has one, the
+    # pipeline uses it instead of running pyannote.
+    speaker: int | None = None
 
 
 class SpeechToText(Protocol):

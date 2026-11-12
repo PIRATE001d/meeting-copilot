@@ -15,7 +15,8 @@ from app.pipeline import audio
 from app.pipeline.transcript_import import ImportedSegment
 from app.providers.diarization import get_diarizer
 from app.providers.storage import get_storage
-from app.providers.stt.faster_whisper import get_stt
+from app.providers.stt import get_batch_stt
+from app.providers.stt.base import SttSegment
 
 log = logging.getLogger(__name__)
 
@@ -124,13 +125,15 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
                     last[0] = p
                     asyncio.run_coroutine_threadsafe(set_stage(meeting_id, "transcribe", p), loop)
 
-            stt = get_stt()
+            stt = get_batch_stt()
             segments = await asyncio.to_thread(stt.transcribe_file, wav, language, on_progress, hotwords)
 
             await set_stage(meeting_id, "diarize", 0.0)
-            diarizer = await asyncio.to_thread(get_diarizer)
-            turns = await asyncio.to_thread(diarizer.diarize, wav, None)
-            aligned = audio.align(segments, turns)
+            aligned = provider_speakers(segments)
+            if aligned is None:  # the STT didn't diarize: run pyannote and align words to its turns
+                diarizer = await asyncio.to_thread(get_diarizer)
+                turns = await asyncio.to_thread(diarizer.diarize, wav, None)
+                aligned = audio.align(segments, turns)
 
         rows = [
             (int(sg.start * 1000), int(sg.end * 1000), label, sg.text, sg.language, sg.confidence)
@@ -147,6 +150,14 @@ async def process_recording(meeting_id: uuid.UUID, recording_id: uuid.UUID, run_
     except Exception as e:  # surface every failure on the meeting
         log.exception("processing failed")
         await fail(meeting_id, f"{type(e).__name__}: {e}")
+
+
+def provider_speakers(segments: list[SttSegment]) -> list[tuple[SttSegment, str | None]] | None:
+    """When the STT provider diarized (Deepgram), every segment has a speaker number: label it
+    like pyannote does (SPEAKER_00, ...) so the rest of the pipeline is unchanged. Otherwise None."""
+    if not segments or any(sg.speaker is None for sg in segments):
+        return None
+    return [(sg, f"SPEAKER_{sg.speaker:02d}") for sg in segments]
 
 
 def label_from_captions(rows, captions: list[dict]):

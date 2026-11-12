@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     deepgram_language: str = "multi"
     deepgram_diarize: bool = True
 
+    # Batch STT for stored recordings: whisper (local) | deepgram (needs DEEPGRAM_API_KEY)
+    batch_stt: str = "whisper"
+
     max_upload_mb: int = 1024
 
     # Notetaker bot

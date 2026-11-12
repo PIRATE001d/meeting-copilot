@@ -1,0 +1,36 @@
+{
+  "metadata": {"request_id": "test-req-1", "duration": 9.5, "channels": 1, "models": ["nova-3"]},
+  "results": {
+    "channels": [{
+      "detected_language": "fr",
+      "alternatives": [{
+        "transcript": "Bonjour Ahmed. On commence ? Oui, allons-y.",
+        "confidence": 0.97,
+        "languages": ["fr"],
+        "words": [
+          {"word": "bonjour", "start": 0.5, "end": 0.9, "confidence": 0.99, "speaker": 0, "speaker_confidence": 0.8, "punctuated_word": "Bonjour", "language": "fr"},
+          {"word": "ahmed", "start": 0.95, "end": 1.4, "confidence": 0.9, "speaker": 0, "speaker_confidence": 0.8, "punctuated_word": "Ahmed.", "language": "fr"},
+          {"word": "on", "start": 1.6, "end": 1.7, "confidence": 0.98, "speaker": 0, "speaker_confidence": 0.7, "punctuated_word": "On", "language": "fr"},
+          {"word": "commence", "start": 1.7, "end": 2.2, "confidence": 0.96, "speaker": 0, "speaker_confidence": 0.7, "punctuated_word": "commence ?", "language": "fr"},
+          {"word": "oui", "start": 3.0, "end": 3.2, "confidence": 0.95, "speaker": 1, "speaker_confidence": 0.9, "punctuated_word": "Oui,", "language": "fr"},
+          {"word": "allons-y", "start": 3.25, "end": 3.8, "confidence": 0.93, "speaker": 1, "speaker_confidence": 0.9, "punctuated_word": "allons-y.", "language": "fr"}
+        ]
+      }]
+    }],
+    "utterances": [
+      {"start": 0.5, "end": 2.2, "confidence": 0.9575, "channel": 0, "transcript": "Bonjour Ahmed. On commence ?", "speaker": 0, "id": "u1",
+       "words": [
+         {"word": "bonjour", "start": 0.5, "end": 0.9, "confidence": 0.99, "speaker": 0, "speaker_confidence": 0.8, "punctuated_word": "Bonjour", "language": "fr"},
+         {"word": "ahmed", "start": 0.95, "end": 1.4, "confidence": 0.9, "speaker": 0, "speaker_confidence": 0.8, "punctuated_word": "Ahmed.", "language": "fr"},
+         {"word": "on", "start": 1.6, "end": 1.7, "confidence": 0.98, "speaker": 0, "speaker_confidence": 0.7, "punctuated_word": "On", "language": "fr"},
+         {"word": "commence", "start": 1.7, "end": 2.2, "confidence": 0.96, "speaker": 0, "speaker_confidence": 0.7, "punctuated_word": "commence ?", "language": "fr"}
+       ]},
+      {"start": 3.0, "end": 3.8, "confidence": 0.94, "channel": 0, "transcript": "Oui, allons-y.", "speaker": 1, "id": "u2",
+       "words": [
+         {"word": "oui", "start": 3.0, "end": 3.2, "confidence": 0.95, "speaker": 1, "speaker_confidence": 0.9, "punctuated_word": "Oui,", "language": "fr"},
+         {"word": "allons-y", "start": 3.25, "end": 3.8, "confidence": 0.93, "speaker": 1, "speaker_confidence": 0.9, "punctuated_word": "allons-y.", "language": "fr"}
+       ]},
+      {"start": 5.0, "end": 5.2, "confidence": 0.0, "channel": 0, "transcript": "", "speaker": 1, "id": "u3", "words": []}
+    ]
+  }
+}
