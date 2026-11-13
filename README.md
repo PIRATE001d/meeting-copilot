@@ -265,7 +265,7 @@ Open **http://localhost:5180** → create an account → add your teammates → 
 make up           # builds and starts Postgres, Redis, API, worker, bot worker and web
 ```
 
-Open **http://localhost:8080**. The API also listens on :8010. Recordings, Whisper models and the bot profile live in named Docker volumes; `make down` stops the stack and keeps them. `make infra` still starts only Postgres + Redis for `make dev`.
+Open **http://localhost:8090** (set `WEB_PORT` in `.env` to change it). The API also listens on :8010. Recordings, Whisper models and the bot profile live in named Docker volumes; `make down` stops the stack and keeps them. `make infra` still starts only Postgres + Redis for `make dev`.
 
 To use [AssemblyAI](https://www.assemblyai.com) instead of Deepgram, set `ASSEMBLYAI_API_KEY`, `LIVE_STT=assemblyai` and `BATCH_STT=assemblyai` (model settings are in `.env.example`).
 

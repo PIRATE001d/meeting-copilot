@@ -2,7 +2,7 @@ name: meeting-copilot
 
 # `docker compose up -d` (make infra) starts only Postgres + Redis, for running the API, worker, bot
 # and web from source (make dev). `docker compose --profile app up -d --build` (make up) runs the
-# whole app in containers: web on http://localhost:8080, API on http://localhost:8010.
+# whole app in containers: web on http://localhost:8090 (WEB_PORT), API on http://localhost:8010.
 # Secrets and settings come from the repo's .env (copy .env.example); the URLs below are overridden
 # so the containers reach each other by service name.
 
@@ -14,7 +14,7 @@ x-backend-env: &backend-env
     DATABASE_URL: postgresql+asyncpg://copilot:copilot@postgres:5432/copilot
     REDIS_URL: redis://redis:6379/0
     API_INTERNAL_URL: http://api:8010
-    FRONTEND_ORIGIN: http://localhost:8080
+    FRONTEND_ORIGIN: http://localhost:${WEB_PORT:-8090}
 
 x-backend: &backend
   <<: *backend-env
@@ -87,7 +87,7 @@ services:
     profiles: [app]
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8080:80"
+      - "127.0.0.1:${WEB_PORT:-8090}:80"
     depends_on:
       api: { condition: service_healthy }
 

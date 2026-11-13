@@ -8,7 +8,7 @@ setup:            ## install backend + frontend dependencies
 infra:            ## start Postgres + Redis
 	docker compose up -d
 
-up:               ## run the whole app in Docker: web :8080, API :8010
+up:               ## run the whole app in Docker: web :8090, API :8010
 	docker compose --profile app up -d --build
 
 down:             ## stop everything started by up/infra
