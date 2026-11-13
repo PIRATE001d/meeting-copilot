@@ -34,6 +34,7 @@ class Workspace(TimestampMixin, Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(String(200))
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    bot_name: Mapped[str | None] = mapped_column(String(60), nullable=True)  # name the Meet bot joins with
     members: Mapped[list["WorkspaceMember"]] = relationship(back_populates="workspace")
 
 

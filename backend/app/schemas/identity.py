@@ -39,12 +39,14 @@ class AuthOut(BaseModel):
 class WorkspaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     timezone: str = "UTC"
+    bot_name: str | None = Field(default=None, max_length=60)
 
 
 class WorkspaceOut(ORM):
     id: uuid.UUID
     name: str
     timezone: str
+    bot_name: str | None = None
 
 
 class WorkspaceWithRole(WorkspaceOut):

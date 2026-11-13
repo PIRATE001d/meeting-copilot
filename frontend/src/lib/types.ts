@@ -4,7 +4,7 @@ export type TaskStatus = 'todo' | 'in_progress' | 'in_review' | 'blocked' | 'don
 export type Priority = 'critical' | 'high' | 'medium' | 'low'
 
 export interface User { id: string; email: string; name: string }
-export interface Workspace { id: string; name: string; timezone: string; role: Role; member_id: string }
+export interface Workspace { id: string; name: string; timezone: string; bot_name: string | null; role: Role; member_id: string }
 export interface Member { id: string; user_id: string | null; display_name: string; email: string | null; role: Role; aliases: string[] }
 export interface Project { id: string; name: string; description: string }
 

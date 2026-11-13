@@ -3,7 +3,7 @@ import { ArrowRight, Bot, Check, CircleDot, DoorOpen, Link2, Loader2, LogOut, Ro
 import { useState } from 'react'
 import { Button, Card, Field, Input, StatusPill } from '@/components/ui/core'
 import { api } from '@/lib/api'
-import { onError, useWs } from '@/lib/queries'
+import { onError, useWorkspaces, useWs } from '@/lib/queries'
 import { BOT_ACTIVE, type BotStatus, type Meeting } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { LiveTranscriptPanel, useLiveWatch } from './LiveTranscriptPanel'
@@ -33,7 +33,9 @@ export function useSendBot(meetingId: string) {
 /** Form shown on a draft meeting: paste the Meet link and send the bot. */
 export function SendBotForm({ meeting }: { meeting: Meeting }) {
   const [url, setUrl] = useState(meeting.meet_url ?? '')
-  const [name, setName] = useState(meeting.bot_name ?? DEFAULT_BOT_NAME)
+  const ws = useWs()
+  const wsBotName = useWorkspaces().data?.find((w) => w.id === ws)?.bot_name
+  const [name, setName] = useState(meeting.bot_name ?? wsBotName ?? DEFAULT_BOT_NAME)
   const send = useSendBot(meeting.id)
   const valid = MEET_RE.test(url.trim())
   return (

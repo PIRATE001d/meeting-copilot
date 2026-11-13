@@ -363,7 +363,8 @@ async def send_bot(workspace_id: uuid.UUID, meeting_id: uuid.UUID, body: BotIn, 
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e)) from e
     s = get_settings()
-    m.meet_url, m.bot_name = url, (body.bot_name or s.bot_default_name).strip()
+    ws = await session.get(Workspace, workspace_id)
+    m.meet_url, m.bot_name = url, (body.bot_name or ws.bot_name or s.bot_default_name).strip()
     m.bot_status, m.bot_error = "queued", None
     activity.log(session, workspace_id=workspace_id, actor_user_id=me.user_id, entity_type="meeting",
                  entity_id=m.id, action="bot_sent", diff={"meet_url": {"from": None, "to": url}})

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Page } from '@/app/layout'
 import { Button, Field, Input, NativeSelect } from '@/components/ui/core'
 import { TIMEZONES } from '@/features/auth/pages'
+import { DEFAULT_BOT_NAME } from '@/features/meetings/NotetakerBot'
 import { api } from '@/lib/api'
 import { onError, useWorkspaces, useWs } from '@/lib/queries'
 import { useApp } from '@/lib/store'
@@ -15,9 +16,10 @@ export function SettingsPage() {
   const qc = useQueryClient()
   const [name, setName] = useState(current?.name ?? '')
   const [tz, setTz] = useState(current?.timezone ?? 'UTC')
+  const [botName, setBotName] = useState(current?.bot_name ?? '')
   const isAdmin = current?.role === 'owner' || current?.role === 'admin'
   const save = useMutation({
-    mutationFn: () => api(`/workspaces/${ws}`, { method: 'PATCH', json: { name, timezone: tz } }),
+    mutationFn: () => api(`/workspaces/${ws}`, { method: 'PATCH', json: { name, timezone: tz, bot_name: botName.trim() || null } }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['workspaces'] }); toast.success('Workspace saved') },
     onError,
   })
@@ -30,6 +32,9 @@ export function SettingsPage() {
           <Field label="Name"><Input value={name} disabled={!isAdmin} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Default timezone" hint="New meetings use this timezone to resolve spoken deadlines.">
             <NativeSelect value={tz} disabled={!isAdmin} onChange={(e) => setTz(e.target.value)}>{TIMEZONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
+          </Field>
+          <Field label="Notetaker name" hint="The bot joins Google Meet as a guest with this name, not as anyone's Google account. Everyone in the call sees it.">
+            <Input value={botName} disabled={!isAdmin} maxLength={60} placeholder={DEFAULT_BOT_NAME} onChange={(e) => setBotName(e.target.value)} />
           </Field>
           {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save workspace</Button>}
           </div>

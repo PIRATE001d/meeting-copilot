@@ -13,6 +13,7 @@ import base64
 import json
 import logging
 import re
+import tempfile
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -85,13 +86,28 @@ async def run_meet_bot(
     from playwright.async_api import async_playwright
 
     s = get_settings()
-    profile = Path(s.bot_profile_dir)
-    if not profile.is_absolute():
-        profile = BACKEND / profile
-    profile.mkdir(parents=True, exist_ok=True)
+    # Guest: a fresh profile every call, so no Google account (yours or the bot's) is ever signed in.
+    guest_dir = tempfile.TemporaryDirectory(prefix="mc-bot-guest-", ignore_cleanup_errors=True) if s.bot_guest else None
+    if guest_dir:
+        profile = Path(guest_dir.name)
+    else:
+        profile = Path(s.bot_profile_dir)
+        if not profile.is_absolute():
+            profile = BACKEND / profile
+        profile.mkdir(parents=True, exist_ok=True)
 
     await set_status("launching", None)
-    async with async_playwright() as p:
+    try:
+        await _run(p_factory=async_playwright, profile=profile, s=s, meeting_id=meeting_id,
+                   workspace_id=workspace_id, url=url, bot_name=bot_name, token=token,
+                   set_status=set_status, should_stop=should_stop)
+    finally:
+        if guest_dir:
+            guest_dir.cleanup()
+
+
+async def _run(*, p_factory, profile: Path, s, meeting_id, workspace_id, url, bot_name, token, set_status, should_stop):
+    async with p_factory() as p:
         ctx = await p.chromium.launch_persistent_context(
             str(profile),
             channel="chrome",
@@ -184,8 +200,9 @@ async def _join(page, url: str, bot_name: str, set_status: StatusFn, should_stop
         raise BotError("This Meet link doesn't exist. Check the meeting code.")
     if await _text_visible(page, r"you can't join this video call|you can’t join this video call"):
         raise BotError("Google wouldn't let the bot in (“You can't join this video call”). Check the link; "
-                       "if it's right, the meeting doesn't accept guests: sign the bot into a Google account "
-                       "(make bot-login) or allow guests in the meeting's host controls.")
+                       "if it's right, the meeting doesn't accept guests: allow guests in the meeting's host "
+                       "controls, or set BOT_GUEST=false and sign the bot into its own Google account "
+                       "(make bot-login).")
 
     name_box = page.get_by_role("textbox", name=re.compile(r"your name|what's your name|name", re.I)).first
     try:
@@ -219,8 +236,8 @@ async def _join(page, url: str, bot_name: str, set_status: StatusFn, should_stop
             if time.monotonic() - asked_at < 15:
                 # Too fast for a person: Google itself rejected the anonymous request.
                 raise BotError("Google rejected the bot's request to join automatically (it often blocks "
-                               "anonymous guests from automated browsers). Sign the bot into its own Google "
-                               "account with `make bot-login`, then send it again.")
+                               "anonymous guests from automated browsers). Set BOT_GUEST=false, sign the bot into "
+                               "its own Google account with `make bot-login`, then send it again.")
             raise BotError("The host didn't let the bot in.")
         if await _text_visible(page, r"no one responded to your request"):
             raise BotError("Nobody admitted the bot in time.")

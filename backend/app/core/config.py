@@ -58,6 +58,9 @@ class Settings(BaseSettings):
     api_internal_url: str = "http://127.0.0.1:8010"  # how the bot reaches this API
     bot_default_name: str = "Meeting Copilot Notetaker"
     bot_headless: bool = True
+    # true = join as an anonymous guest in a throwaway Chrome profile (no Google account involved);
+    # false = reuse bot_profile_dir, which can hold a signed-in account (make bot-login)
+    bot_guest: bool = True
     bot_profile_dir: str = "./data/bot-profile"  # Chrome profile (sign-in persists here)
     bot_admit_timeout_s: int = 600
     bot_alone_timeout_s: int = 120
