@@ -103,12 +103,15 @@ async def update_item(
         changes["review_status"] = body.review_status
     if changes.get("review_status") in ("approved", "edited"):
         changes["needs_review"] = False
+    elif changes.get("review_status") == "pending" and obj.review_reasons:
+        changes["needs_review"] = True  # undoing a review brings back the AI's flag
     diff = activity.diff_and_apply(obj, changes)
     if diff:
         activity.log(session, workspace_id=workspace_id, actor_user_id=me.user_id, entity_type=typ,
                      entity_id=obj.id, action="reviewed" if set(diff) <= {"review_status", "needs_review"} else "edited",
                      diff=diff)
     await session.commit()
+    await session.refresh(obj)  # updated_at is set by the database on UPDATE; load it before serializing
     d = to_dict(obj)
     d["type"] = typ
     d["evidence"] = (await evidence_for(session, [obj.meeting_id], [obj.id])).get(str(obj.id), [])
@@ -125,6 +128,8 @@ async def bulk_review(workspace_id: uuid.UUID, body: BulkReview, me: Member, ses
             changes["needs_review"] = False
             if ref.type == "task":
                 changes["publication"] = "published"  # approving an AI task publishes it to the board
+        elif body.review_status == "pending" and obj.review_reasons:
+            changes["needs_review"] = True  # undoing a review brings back the AI's flag
         diff = activity.diff_and_apply(obj, changes)
         if diff:
             n += 1

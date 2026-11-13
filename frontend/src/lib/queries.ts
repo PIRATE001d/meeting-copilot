@@ -128,12 +128,19 @@ export function useUpdateTask() {
 
 type ItemsSnapshot = [readonly unknown[], MeetingItems | undefined][]
 
+/** Mirrors the API: approving clears the AI flag, undoing a review brings it back. */
+function reviewFlag(i: { needs_review: boolean; review_reasons: string[] }, status: ReviewStatus) {
+  if (status === 'approved' || status === 'edited') return false
+  if (status === 'pending') return i.needs_review || i.review_reasons.length > 0
+  return i.needs_review
+}
+
 /** Shows a review decision on every cached meeting report at once; returns what to restore if the server refuses. */
 async function showReviewStatus(qc: QueryClient, ids: Set<string>, status: ReviewStatus): Promise<ItemsSnapshot> {
   await qc.cancelQueries({ queryKey: ['items'] })
   const snapshot = qc.getQueriesData<MeetingItems>({ queryKey: ['items'] })
-  const patch = <T extends { id: string; review_status: ReviewStatus }>(list: T[]) =>
-    list.map((i) => (ids.has(i.id) ? { ...i, review_status: status } : i))
+  const patch = <T extends { id: string; review_status: ReviewStatus; needs_review: boolean; review_reasons: string[] }>(list: T[]) =>
+    list.map((i) => (ids.has(i.id) ? { ...i, review_status: status, needs_review: reviewFlag(i, status) } : i))
   qc.setQueriesData<MeetingItems>({ queryKey: ['items'] }, (old) => old && {
     ...old,
     key_points: patch(old.key_points), decisions: patch(old.decisions), ideas: patch(old.ideas),
