@@ -56,11 +56,18 @@ async def startup(ctx):
         await s.commit()
 
 
+async def shutdown(ctx):
+    from app.bot.browser import pool
+
+    await pool.close()
+
+
 class BotWorkerSettings:
     functions = [run_bot]
     queue_name = BOT_QUEUE
     redis_settings = redis_settings()
     on_startup = startup
+    on_shutdown = shutdown
     max_jobs = get_settings().bot_max_concurrent
     job_timeout = int(get_settings().bot_max_hours * 3600) + 900
     max_tries = 1

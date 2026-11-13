@@ -1,4 +1,4 @@
-.PHONY: setup infra up down migrate api worker bot web dev test sample sample-darija bot-login bot-use-profile
+.PHONY: setup infra up down migrate api worker bot web dev test sample sample-darija bot-signin bot-login bot-use-profile
 
 setup:            ## install backend + frontend dependencies
 	cd backend && uv sync
@@ -26,7 +26,10 @@ worker:           ## background pipeline worker (transcription + AI)
 bot:              ## notetaker bot worker (joins Google Meet calls)
 	cd backend && uv run arq app.workers.bot.BotWorkerSettings
 
-bot-login:        ## optional: sign the bot's Chrome profile into its own Google account
+bot-signin:       ## Docker: sign the notetaker into its Google account at http://localhost:6080/vnc.html
+	docker compose --profile signin run --rm --service-ports bot-signin
+
+bot-login:        ## from source: sign the notetaker into its Google account in a local Chrome window
 	cd backend && uv run python -m app.bot.login
 
 bot-use-profile:  ## or: copy an existing signed-in Chrome profile, e.g. make bot-use-profile NAME="MohamedAiNoteTaker"

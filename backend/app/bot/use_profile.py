@@ -2,12 +2,14 @@
 own profile folder. Chrome refuses automation on its main profile folder, so the bot uses a copy.
 Run with:  make bot-use-profile NAME="MohamedAiNoteTaker"   (re-run if Google signs the bot out)"""
 
+import asyncio
 import json
 import shutil
 import sys
 import time
 from pathlib import Path
 
+from app.bot.browser import export_session, session_file
 from app.core.config import BACKEND, get_settings
 
 CHROME_DIR = Path.home() / "Library/Application Support/Google/Chrome"
@@ -43,6 +45,8 @@ def main(name: str) -> None:
     meta = state["profile"]["info_cache"][src.name]
     state["profile"].update({"info_cache": {"Default": meta}, "last_used": "Default", "last_active_profiles": ["Default"]})
     (dest_root / "Local State").write_text(json.dumps(state))
+    if not asyncio.run(export_session(dest_root, session_file())):
+        sys.exit(f'Copied Chrome profile "{name}", but it holds no Google sign-in.')
     print(f'Copied Chrome profile "{name}" ({src.name}) → {dest_root}. The bot now joins as this account.')
 
 

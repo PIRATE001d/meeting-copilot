@@ -66,15 +66,16 @@ class Settings(BaseSettings):
     api_internal_url: str = "http://127.0.0.1:8010"  # how the bot reaches this API
     bot_default_name: str = "Saidso Notetaker"
     bot_headless: bool = True
-    # true = join as an anonymous guest in a throwaway Chrome profile (no Google account involved);
-    # false = reuse bot_profile_dir, which can hold a signed-in account (make bot-login)
+    # true = join as an anonymous guest (no Google account involved; Google often refuses these);
+    # false = join as the notetaker's own Google account, signed in once with make bot-signin
     bot_guest: bool = True
-    bot_profile_dir: str = "./data/bot-profile"  # Chrome profile (sign-in persists here)
+    bot_profile_dir: str = "./data/bot-profile"  # Chrome profile the notetaker signs into
+    bot_auth_state: str = "./data/bot-auth.json"  # its saved session; every meeting starts from it
     bot_admit_timeout_s: int = 600
     bot_alone_timeout_s: int = 120
     bot_silence_timeout_s: int = 300  # leave if the call has been silent this long
     bot_max_hours: float = 4
-    bot_max_concurrent: int = 3
+    bot_max_concurrent: int = 3  # meetings per bot worker; they share one Chrome
 
     # Live transcription engine for /live: deepgram | assemblyai (streaming, need their API key; fall
     # back to whisper without one) | whisper (local rolling window)

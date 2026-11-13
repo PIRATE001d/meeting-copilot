@@ -276,12 +276,15 @@ To use [AssemblyAI](https://www.assemblyai.com) instead of Deepgram, set `ASSEMB
 
 One-time setup, about 2 minutes:
 
-1. Create a Google account for the bot (e.g. a free Gmail named *MohamedAiNoteTaker*).
-2. Sign it into the bot's own Chrome profile. A normal Chrome window opens; sign in, then quit it with <kbd>⌘</kbd> <kbd>Q</kbd>:
+1. Create a Google account for the notetaker (e.g. *Saidso Notetaker*). Meet shows its name in the call.
+2. Sign it in once. With Docker:
    ```bash
-   make bot-login
+   make bot-signin
    ```
-3. That's it. `make dev` runs the bot worker, or start it alone with `make bot`. It runs headless from now on.
+   Open http://localhost:6080/vnc.html, press **Connect**, sign in to Google in the Chrome window, then close that window.
+   Running from source instead, `make bot-login` opens Chrome on your machine.
+3. That's it. Every meeting starts from that saved sign-in, so one account can be in several meetings at once.
+   Each bot container runs up to `BOT_MAX_CONCURRENT` meetings in one shared Chrome; for more, `docker compose up -d --scale bot=N`.
 
 Then: **Meetings → Send notetaker → paste the Meet link → Admit the bot in Meet.**
 

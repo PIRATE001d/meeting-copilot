@@ -13,7 +13,6 @@ import base64
 import json
 import logging
 import re
-import tempfile
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -21,6 +20,7 @@ from pathlib import Path
 
 import websockets
 
+from app.bot.browser import NotSignedIn, meeting_session, pool, refresh_session
 from app.bot.captions import CaptionTracker
 from app.core.config import BACKEND, get_settings
 
@@ -83,92 +83,78 @@ async def run_meet_bot(
     *, meeting_id: uuid.UUID, workspace_id: uuid.UUID, url: str, bot_name: str, token: str,
     set_status: StatusFn, should_stop: StopFn,
 ) -> None:
-    from playwright.async_api import async_playwright
-
-    s = get_settings()
-    # Guest: a fresh profile every call, so no Google account (yours or the bot's) is ever signed in.
-    guest_dir = tempfile.TemporaryDirectory(prefix="mc-bot-guest-", ignore_cleanup_errors=True) if s.bot_guest else None
-    if guest_dir:
-        profile = Path(guest_dir.name)
-    else:
-        profile = Path(s.bot_profile_dir)
-        if not profile.is_absolute():
-            profile = BACKEND / profile
-        profile.mkdir(parents=True, exist_ok=True)
-
     await set_status("launching", None)
     try:
-        await _run(p_factory=async_playwright, profile=profile, s=s, meeting_id=meeting_id,
-                   workspace_id=workspace_id, url=url, bot_name=bot_name, token=token,
-                   set_status=set_status, should_stop=should_stop)
+        # Guest: a fresh context with no cookies, so no Google account is involved.
+        # Signed in: a fresh context loaded with the notetaker account's saved session.
+        session = meeting_session()
+    except NotSignedIn as e:
+        await set_status("failed", str(e))
+        return
+    try:
+        ctx = await pool.new_context(session)
+    except Exception as e:  # Chrome didn't start, or the session file is unreadable
+        log.exception("could not open a browser context")
+        await set_status("failed", f"The bot's browser didn't start: {type(e).__name__}: {e}")
+        return
+    try:
+        await _run(ctx=ctx, signed_in=session is not None, meeting_id=meeting_id, workspace_id=workspace_id,
+                   url=url, bot_name=bot_name, token=token, set_status=set_status, should_stop=should_stop)
     finally:
-        if guest_dir:
-            guest_dir.cleanup()
-
-
-async def _run(*, p_factory, profile: Path, s, meeting_id, workspace_id, url, bot_name, token, set_status, should_stop):
-    async with p_factory() as p:
-        ctx = await p.chromium.launch_persistent_context(
-            str(profile),
-            channel="chrome",
-            headless=s.bot_headless,
-            viewport={"width": 1280, "height": 800},
-            args=[
-                "--use-fake-ui-for-media-stream",
-                "--use-fake-device-for-media-stream",
-                "--autoplay-policy=no-user-gesture-required",
-                "--disable-blink-features=AutomationControlled",
-            ],
-            # real macOS keychain, so a copied signed-in profile can decrypt its Google cookies
-            ignore_default_args=["--enable-automation", "--use-mock-keychain"],
-            permissions=["microphone", "camera"],
-        )
-        page = ctx.pages[0] if ctx.pages else await ctx.new_page()
-        audio_q: asyncio.Queue[bytes] = asyncio.Queue(maxsize=2000)
-        tracker = CaptionTracker()
-        clock = {"samples": 0, "last_sound_ms": 0, "peak": 0}
-
-        def on_audio(b64: str) -> None:
-            pcm = base64.b64decode(b64)
-            clock["samples"] += len(pcm) // 2
-            samples = array.array("h", pcm[: len(pcm) // 2 * 2])
-            peak = max(abs(min(samples)), max(samples)) if samples else 0
-            clock["peak"] = max(clock["peak"], peak)
-            if peak > 1500:  # someone is speaking
-                clock["last_sound_ms"] = clock["samples"] // 16
-            try:
-                audio_q.put_nowait(pcm)
-            except asyncio.QueueFull:
-                pass
-
-        def on_captions(raw: str) -> None:
-            try:
-                tracker.update(json.loads(raw), clock["samples"] // 16)
-            except Exception:
-                pass
-
-        await page.expose_function("__mcAudio", on_audio)
-        await page.expose_function("__mcCaptions", on_captions)
-        await ctx.add_init_script(INJECT_JS)
-
+        if session is not None:
+            await refresh_session(ctx)
         try:
-            await _join(page, url, bot_name, set_status, should_stop)
-            await set_status("in_call", None)
-            await _in_call(page, meeting_id, workspace_id, token, bot_name, audio_q, tracker, clock, should_stop, set_status)
-            await set_status("done", None)
-        except BotError as e:
-            await _debug_shot(page, meeting_id)
-            await set_status("failed", str(e))
-        except Exception as e:  # surface every failure
-            log.exception("bot crashed")
-            await _debug_shot(page, meeting_id)
-            await set_status("failed", f"{type(e).__name__}: {e}")
-        finally:
-            try:
-                await _click_if_visible(page, r"^leave call$", 1000)
-            except Exception:
-                pass
             await ctx.close()
+        except Exception:
+            pass  # the shared Chrome went away; the pool starts a new one for the next meeting
+
+
+async def _run(*, ctx, signed_in: bool, meeting_id, workspace_id, url, bot_name, token, set_status, should_stop):
+    page = await ctx.new_page()
+    audio_q: asyncio.Queue[bytes] = asyncio.Queue(maxsize=2000)
+    tracker = CaptionTracker()
+    clock = {"samples": 0, "last_sound_ms": 0, "peak": 0}
+
+    def on_audio(b64: str) -> None:
+        pcm = base64.b64decode(b64)
+        clock["samples"] += len(pcm) // 2
+        samples = array.array("h", pcm[: len(pcm) // 2 * 2])
+        peak = max(abs(min(samples)), max(samples)) if samples else 0
+        clock["peak"] = max(clock["peak"], peak)
+        if peak > 1500:  # someone is speaking
+            clock["last_sound_ms"] = clock["samples"] // 16
+        try:
+            audio_q.put_nowait(pcm)
+        except asyncio.QueueFull:
+            pass
+
+    def on_captions(raw: str) -> None:
+        try:
+            tracker.update(json.loads(raw), clock["samples"] // 16)
+        except Exception:
+            pass
+
+    await page.expose_function("__mcAudio", on_audio)
+    await page.expose_function("__mcCaptions", on_captions)
+    await ctx.add_init_script(INJECT_JS)
+
+    try:
+        await _join(page, url, bot_name, signed_in, set_status, should_stop)
+        await set_status("in_call", None)
+        await _in_call(page, meeting_id, workspace_id, token, bot_name, audio_q, tracker, clock, should_stop, set_status)
+        await set_status("done", None)
+    except BotError as e:
+        await _debug_shot(page, meeting_id)
+        await set_status("failed", str(e))
+    except Exception as e:  # surface every failure
+        log.exception("bot crashed")
+        await _debug_shot(page, meeting_id)
+        await set_status("failed", f"{type(e).__name__}: {e}")
+    finally:
+        try:
+            await _click_if_visible(page, r"^leave call$", 1000)
+        except Exception:
+            pass
 
 
 def tracker_recent(tracker, clock, within_ms: int = 60_000) -> bool:
@@ -187,7 +173,7 @@ async def _debug_shot(page, meeting_id) -> None:
         pass
 
 
-async def _join(page, url: str, bot_name: str, set_status: StatusFn, should_stop: StopFn) -> None:
+async def _join(page, url: str, bot_name: str, signed_in: bool, set_status: StatusFn, should_stop: StopFn) -> None:
     s = get_settings()
     await set_status("joining", None)
     await page.goto(url, wait_until="domcontentloaded", timeout=60_000)
@@ -199,15 +185,27 @@ async def _join(page, url: str, bot_name: str, set_status: StatusFn, should_stop
     if await _text_visible(page, r"check your meeting code|invalid video call name|this meeting code"):
         raise BotError("This Meet link doesn't exist. Check the meeting code.")
     if await _text_visible(page, r"you can't join this video call|you can’t join this video call"):
-        raise BotError("Google wouldn't let the bot in (“You can't join this video call”). Check the link; "
-                       "if it's right, the meeting doesn't accept guests: allow guests in the meeting's host "
-                       "controls, or set BOT_GUEST=false and sign the bot into its own Google account "
-                       "(make bot-login).")
+        if s.bot_headless:
+            raise BotError("Google blocked the bot because Chrome is running headless (“You can't join this "
+                           "video call”). Set BOT_HEADLESS=false; in Docker the bot runs Chrome on a virtual display.")
+        if signed_in:
+            raise BotError("Google wouldn't let the notetaker account into this call (“You can't join this "
+                           "video call”). Check the link, and that the meeting allows people from outside "
+                           "its organization.")
+        raise BotError("Google wouldn't let the bot in as an anonymous guest (“You can't join this video "
+                       "call”). Sign the notetaker into its own Google account: set BOT_GUEST=false and run "
+                       "`make bot-signin`.")
 
     name_box = page.get_by_role("textbox", name=re.compile(r"your name|what's your name|name", re.I)).first
     try:
         if await name_box.is_visible():
+            if signed_in:
+                # A signed-in account never gets the name box: Google signed the session out.
+                raise BotError("The notetaker's Google sign-in has expired. An admin runs `make bot-signin` "
+                               "again, then send the bot again.")
             await name_box.fill(bot_name)
+    except BotError:
+        raise
     except Exception:
         pass
 
@@ -237,7 +235,7 @@ async def _join(page, url: str, bot_name: str, set_status: StatusFn, should_stop
                 # Too fast for a person: Google itself rejected the anonymous request.
                 raise BotError("Google rejected the bot's request to join automatically (it often blocks "
                                "anonymous guests from automated browsers). Set BOT_GUEST=false, sign the bot into "
-                               "its own Google account with `make bot-login`, then send it again.")
+                               "its own Google account with `make bot-signin`, then send it again.")
             raise BotError("The host didn't let the bot in.")
         if await _text_visible(page, r"no one responded to your request"):
             raise BotError("Nobody admitted the bot in time.")

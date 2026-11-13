@@ -16,5 +16,8 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010"]
 
 FROM app AS bot
 # The bot launches real Chrome (channel="chrome"); Playwright installs it with its system libraries.
+# x11vnc + noVNC let an admin sign the notetaker into Google from a browser (make bot-signin).
 RUN playwright install --with-deps chrome \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends x11vnc novnc websockify \
     && rm -rf /var/lib/apt/lists/*

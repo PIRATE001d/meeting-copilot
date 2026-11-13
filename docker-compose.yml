@@ -74,13 +74,45 @@ services:
     build:
       context: ./backend
       target: bot
-    command: arq app.workers.bot.BotWorkerSettings
+    # Google Meet refuses headless Chrome ("You can't join this video call"), so Chrome runs as a
+    # normal window on a virtual display.
+    command: sh -c "rm -f /tmp/.X99-lock; Xvfb :99 -screen 0 1280x800x24 -nolisten tcp & exec arq app.workers.bot.BotWorkerSettings"
     shm_size: 1gb  # Chrome crashes on Docker's default 64 MB /dev/shm
     environment:
       <<: *backend-vars
-      BOT_HEADLESS: "true"
+      BOT_HEADLESS: "false"
+      DISPLAY: ":99"
+      # Joins as the notetaker's Google account (make bot-signin); BOT_GUEST=true for anonymous guests.
+      BOT_GUEST: ${BOT_GUEST:-false}
+      # Meetings per bot container (they share one Chrome). More at once: docker compose up --scale bot=N
+      BOT_MAX_CONCURRENT: ${BOT_MAX_CONCURRENT:-6}
+      # The notetaker's Google sign-in lives in its own volume, mounted only by the bot services.
+      BOT_PROFILE_DIR: /app/bot-account/profile
+      BOT_AUTH_STATE: /app/bot-account/session.json
+    volumes:
+      - recordings:/app/backend/data
+      - bot-account:/app/bot-account
     depends_on:
       api: { condition: service_healthy }
+
+  # One-off: sign the notetaker into Google. make bot-signin, then open http://localhost:6080/vnc.html
+  bot-signin:
+    <<: *backend
+    build:
+      context: ./backend
+      target: bot
+    profiles: [signin]
+    restart: "no"
+    command: python -m app.bot.login --remote
+    shm_size: 1gb
+    environment:
+      <<: *backend-vars
+      BOT_PROFILE_DIR: /app/bot-account/profile
+      BOT_AUTH_STATE: /app/bot-account/session.json
+    volumes:
+      - bot-account:/app/bot-account
+    ports:
+      - "127.0.0.1:6080:6080"
 
   web:
     build: ./frontend
@@ -95,3 +127,4 @@ volumes:
   pgdata:
   recordings:
   models:
+  bot-account:  # the notetaker's Google sign-in (bot services only)

@@ -1,36 +1,71 @@
-"""Opens the bot's Chrome profile in a normal Chrome window so you can sign it into its own
-Google account. Google refuses sign-ins in automation-controlled browsers ("This browser or app
-may not be secure"), so this starts plain Chrome without any automation attached.
-Run with:  make bot-login   — sign in, then quit that Chrome window (Cmd+Q)."""
+"""Signs the notetaker into its own Google account, once, by hand.
 
+Opens the bot's Chrome profile in a normal Chrome window with no automation attached (Google refuses
+sign-ins in automation-controlled browsers). When you close the window, the signed-in session is
+saved to `bot_auth_state`; every meeting starts from that file, so one account can be in several
+meetings at once.
+
+  make bot-signin   Docker: open http://localhost:6080/vnc.html, sign in, close the Chrome window.
+  make bot-login    Running from source: a Chrome window opens on this machine.
+"""
+
+import asyncio
+import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from app.core.config import BACKEND, get_settings
+from app.bot.browser import export_session, profile_dir, session_file
 
 CHROME_PATHS = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     shutil.which("google-chrome") or "",
     shutil.which("google-chrome-stable") or "",
 ]
+VNC_DISPLAY = ":98"
+VNC_PORT = 6080
 
 
-def main() -> None:
-    profile = Path(get_settings().bot_profile_dir)
-    profile = profile if profile.is_absolute() else BACKEND / profile
+def _start_remote_screen() -> list[subprocess.Popen]:
+    """A virtual screen viewable from a browser (noVNC), for signing in inside a container."""
+    os.environ["DISPLAY"] = VNC_DISPLAY
+    procs = [subprocess.Popen(["Xvfb", VNC_DISPLAY, "-screen", "0", "1280x800x24", "-nolisten", "tcp"])]
+    time.sleep(1)
+    procs.append(subprocess.Popen(["x11vnc", "-display", VNC_DISPLAY, "-nopw", "-localhost", "-forever",
+                                   "-shared", "-quiet", "-rfbport", "5900"]))
+    time.sleep(1)
+    procs.append(subprocess.Popen(["websockify", "--web", "/usr/share/novnc", str(VNC_PORT), "localhost:5900"],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    return procs
+
+
+def main(remote: bool) -> None:
+    profile = profile_dir()
     profile.mkdir(parents=True, exist_ok=True)
     chrome = next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
     if not chrome:
         sys.exit("Google Chrome not found")
-    print("Sign the bot into its Google account in the Chrome window, then quit that window (Cmd+Q).")
-    subprocess.run([
-        chrome, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
-        "https://accounts.google.com/",
-    ])
-    print("Saved. The bot will join meetings as this account.")
+
+    helpers = _start_remote_screen() if remote else []
+    if remote:
+        print(f"Open http://localhost:{VNC_PORT}/vnc.html and press Connect.")
+    print("Sign the notetaker into its Google account in the Chrome window, then close that window.")
+    args = [chrome, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+            "--password-store=basic", "https://accounts.google.com/"]
+    if getattr(os, "geteuid", lambda: -1)() == 0:
+        args.insert(1, "--no-sandbox")  # Chrome won't start as root otherwise (containers)
+    try:
+        subprocess.run(args, check=False)  # closing the window is the normal exit
+    finally:
+        for p in helpers:
+            p.terminate()
+
+    if not asyncio.run(export_session(profile, session_file())):
+        sys.exit("No Google sign-in found in that window. Run this again and sign in before closing it.")
+    print(f"Saved the notetaker's Google session ({session_file().name}). The bot joins meetings as this account.")
 
 
 if __name__ == "__main__":
-    main()
+    main(remote="--remote" in sys.argv)
