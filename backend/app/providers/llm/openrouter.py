@@ -82,7 +82,7 @@ class OpenRouterLLM:
         set_models()
         headers = {
             "Authorization": f"Bearer {self.api_key}",
-            "X-Title": "Meeting Copilot",
+            "X-Title": "Saidso",
         }
         delay = 5.0
         last_err = ""

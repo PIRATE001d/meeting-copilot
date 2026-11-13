@@ -225,7 +225,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-3 lg:hidden">
           <Button variant="ghost" size="icon" onClick={() => setMenu(true)} aria-label="Open menu"><Menu /></Button>
-          <Link to="/" className="flex items-center gap-2 font-semibold"><AudioLines className="size-4 text-primary" /> Meeting Copilot</Link>
+          <Link to="/" className="flex items-center gap-2 font-semibold"><AudioLines className="size-4 text-primary" /> Saidso</Link>
           <Button asChild size="sm" className="ml-auto"><Link to="/meetings/new"><Plus /> New</Link></Button>
         </header>
         <main className="min-w-0 flex-1 overflow-y-auto bg-background scrollbar-thin lg:mt-2 lg:overflow-x-hidden lg:rounded-tl-2xl lg:border-l lg:border-t lg:border-border">

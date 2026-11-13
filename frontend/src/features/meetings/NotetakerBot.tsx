@@ -8,7 +8,7 @@ import { BOT_ACTIVE, type BotStatus, type Meeting } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { LiveTranscriptPanel, useLiveWatch } from './LiveTranscriptPanel'
 
-export const DEFAULT_BOT_NAME = 'Meeting Copilot Notetaker'
+export const DEFAULT_BOT_NAME = 'Saidso Notetaker'
 export const MEET_RE = /^(https?:\/\/)?meet\.google\.com\/([\w-]+\/)*[a-z]{3}-[a-z]{4}-[a-z]{3}(\?\S*)?$/i
 
 const STEPS: { key: BotStatus[]; label: string }[] = [

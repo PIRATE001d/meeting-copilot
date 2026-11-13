@@ -56,7 +56,7 @@ class Settings(BaseSettings):
 
     # Notetaker bot
     api_internal_url: str = "http://127.0.0.1:8010"  # how the bot reaches this API
-    bot_default_name: str = "Meeting Copilot Notetaker"
+    bot_default_name: str = "Saidso Notetaker"
     bot_headless: bool = True
     # true = join as an anonymous guest in a throwaway Chrome profile (no Google account involved);
     # false = reuse bot_profile_dir, which can hold a signed-in account (make bot-login)

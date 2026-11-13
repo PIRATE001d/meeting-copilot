@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Meeting Copilot — Talk. We take the notes." width="100%">
+  <img src="docs/banner.svg" alt="Saidso — Talk. We take the notes." width="100%">
 </p>
 
 <p align="center">
@@ -105,7 +105,7 @@ Send a bot into the call instead of recording it yourself. It shows up in the pa
 sequenceDiagram
     autonumber
     actor You
-    participant App as Meeting Copilot
+    participant App as Saidso
     participant Bot as Notetaker bot<br/>(headless Chrome)
     participant Meet as Google Meet
     You->>App: Paste the Meet link → Send notetaker
@@ -282,7 +282,7 @@ Then: **Meetings → Send notetaker → paste the Meet link → Admit the bot in
 <summary><b>📞 Recording a call without the bot</b></summary>
 
 1. Join the call in a Chrome tab.
-2. In Meeting Copilot, open your meeting → **Record a call tab** → **Choose meeting tab & start**.
+2. In Saidso, open your meeting → **Record a call tab** → **Choose meeting tab & start**.
 3. Pick the **Chrome tab** with the call and switch on **“Also share tab audio”**.
 4. Click **Stop & analyze** when you're done, or use Chrome's *Stop sharing*.
 

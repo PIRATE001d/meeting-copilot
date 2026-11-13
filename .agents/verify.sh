@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verification gates for Meeting Copilot.
+# Verification gates for Saidso.
 # Full (CI):          bash .agents/verify.sh   (pytest needs Postgres: make infra)
 # Fast (pre-commit):  bash .agents/verify.sh --fast
 set -euo pipefail

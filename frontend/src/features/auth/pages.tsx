@@ -20,7 +20,7 @@ function Hero() {
       <div className="relative flex items-center gap-3">
         <div className="flex size-11 items-center justify-center rounded-lg bg-[#1f5d50] text-white ring-1 ring-white/15"><AudioLines className="size-5" /></div>
         <div>
-          <div className="text-xl font-bold tracking-[-0.02em] text-white">Meeting Copilot</div>
+          <div className="text-xl font-bold tracking-[-0.02em] text-white">Saidso</div>
           <div className="eyebrow text-[#96d2c2]">Marked-up minutes</div>
         </div>
       </div>
@@ -81,7 +81,7 @@ function Shell({ title, subtitle, tabs, children }: { title: string; subtitle: s
         <div className="w-full max-w-md">
           <div className="mb-10 flex items-center gap-2.5 font-semibold lg:hidden">
             <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"><AudioLines className="size-4" /></div>
-            Meeting Copilot
+            Saidso
           </div>
           {tabs && (
             <nav className="mb-10 flex gap-8 border-b border-border" aria-label="Account">

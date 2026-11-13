@@ -1,4 +1,4 @@
-# AGENTS.md — Meeting Copilot
+# AGENTS.md — Saidso
 
 An AI note-taker for Google Meet and in-room meetings: it records or joins a
 call, transcribes it (Deepgram live, local Whisper batch), and extracts

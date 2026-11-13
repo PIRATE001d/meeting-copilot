@@ -89,7 +89,7 @@ async def test_bot_endpoints_and_caption_participants(client, ws, session):
         r = await client.post(f"/api/v1/workspaces/{wid}/meetings/{mid}/bot", json={"meet_url": "meet.google.com/abc-defg-hij"})
         assert r.status_code == 202 and r.json()["bot_status"] == "queued"
         job, args = sent[0]
-        assert job == "run_bot" and args[2] == "https://meet.google.com/abc-defg-hij" and args[3] == "Meeting Copilot Notetaker"
+        assert job == "run_bot" and args[2] == "https://meet.google.com/abc-defg-hij" and args[3] == "Saidso Notetaker"
         # only one bot per meeting
         r = await client.post(f"/api/v1/workspaces/{wid}/meetings/{mid}/bot", json={"meet_url": "meet.google.com/abc-defg-hij"})
         assert r.status_code == 409

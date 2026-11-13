@@ -1,4 +1,4 @@
-# Meeting Copilot — full design brief for Google Stitch
+# Saidso — full design brief for Google Stitch
 
 Paste section 1 (product + design system) first, then one screen prompt at a time from section 3.
 Upload the matching screenshot from `docs/screenshots/` with each screen prompt so Stitch keeps the content and layout.
@@ -7,7 +7,7 @@ Upload the matching screenshot from `docs/screenshots/` with each screen prompt 
 
 ## 1. Product context (paste this first)
 
-**Meeting Copilot** is a web app (desktop-first, responsive down to mobile) that turns meetings into checked decisions and tasks.
+**Saidso** is a web app (desktop-first, responsive down to mobile) that turns meetings into checked decisions and tasks.
 A notetaker bot joins a Google Meet call (or you record a browser tab, record the room, upload audio, or paste a transcript).
 The AI transcribes it, then writes a structured **report**: summary, discussion, decisions, ideas, features, problems, tasks, assignments, deadlines, Q&A, pending items, follow-ups.
 **Every extracted item links back to the exact quote and timestamp in the transcript**, and a human must approve, edit or reject each item before tasks are published to a Kanban board.
@@ -54,7 +54,7 @@ The concept: the app looks like printed meeting minutes that someone marked up w
 ## 3. Screens (one Stitch prompt each)
 
 ### 3.1 Sign in / Create account (screenshot: signin.png)
-Split screen. Left half: deep spruce (#163330-ish) panel with the logo and "Meeting Copilot" top-left; centred, a large serif quote — timecode "00:23 · Ahmed" above "“Mohamed, can you handle the **authentication API** by Friday?”" with "authentication API" highlighted in yellow; below it a translucent card showing the resulting task ("Handle the authentication API — Mohamed, due Friday, from the 00:23 mark") with a yellow check icon; bottom-left a line of muted copy with the core promise. Right half: paper background, form centred: "Sign in", subtitle "Pick up where your last meeting left off.", Email, Password, full-width green "Sign in" button, "New here? Create an account". Register adds Name and Timezone. Onboarding "Create a workspace": Workspace name + Timezone.
+Split screen. Left half: deep spruce (#163330-ish) panel with the logo and "Saidso" top-left; centred, a large serif quote — timecode "00:23 · Ahmed" above "“Mohamed, can you handle the **authentication API** by Friday?”" with "authentication API" highlighted in yellow; below it a translucent card showing the resulting task ("Handle the authentication API — Mohamed, due Friday, from the 00:23 mark") with a yellow check icon; bottom-left a line of muted copy with the core promise. Right half: paper background, form centred: "Sign in", subtitle "Pick up where your last meeting left off.", Email, Password, full-width green "Sign in" button, "New here? Create an account". Register adds Name and Timezone. Onboarding "Create a workspace": Workspace name + Timezone.
 
 ### 3.2 Overview / home (screenshot: overview.png)
 Title "Good morning, Ahmed", subtitle "19 extracted items are waiting for you to check against the transcript." Actions top-right: outline "Send notetaker", primary "New meeting". Two columns (main + 340px right rail).
