@@ -47,5 +47,6 @@ class WorkerSettings:
     functions = [process_recording, process_transcript, run_extraction]
     redis_settings = redis_settings()
     max_jobs = 1  # Whisper is CPU-heavy and free LLM tiers are rate limited
+    health_check_interval = 60  # heartbeat for Settings → System check
     job_timeout = 4 * 3600
     max_tries = 1

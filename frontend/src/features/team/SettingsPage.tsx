@@ -6,6 +6,7 @@ import { TIMEZONES } from '@/features/auth/pages'
 import { DEFAULT_BOT_NAME } from '@/features/meetings/NotetakerBot'
 import { api } from '@/lib/api'
 import { onError, useWorkspaces, useWs } from '@/lib/queries'
+import { SystemCheck } from './SystemCheck'
 import { useApp } from '@/lib/store'
 import { toast } from 'sonner'
 
@@ -33,12 +34,18 @@ export function SettingsPage() {
           <Field label="Default timezone" hint="New meetings use this timezone to resolve spoken deadlines.">
             <NativeSelect value={tz} disabled={!isAdmin} onChange={(e) => setTz(e.target.value)}>{TIMEZONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
           </Field>
-          <Field label="Notetaker name" hint="The bot joins Google Meet as a guest with this name, not as anyone's Google account. Everyone in the call sees it.">
+          <Field label="Notetaker name" hint="Shown in the call when the bot joins as a guest. When it joins as the notetaker Google account, Meet shows that account's name instead.">
             <Input value={botName} disabled={!isAdmin} maxLength={60} placeholder={DEFAULT_BOT_NAME} onChange={(e) => setBotName(e.target.value)} />
           </Field>
           {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save workspace</Button>}
           </div>
         </section>
+        {isAdmin && (
+          <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+            <div><h2 className="font-semibold">System check</h2><p className="mt-1 text-sm text-muted-foreground">Everything the notetaker needs, before a meeting needs it. Admins only.</p></div>
+            <SystemCheck />
+          </section>
+        )}
         <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
           <div><h2 className="font-semibold">Appearance</h2><p className="mt-1 text-sm text-muted-foreground">Only on this device.</p></div>
           <div>
@@ -52,8 +59,8 @@ export function SettingsPage() {
         <section className="grid gap-4 p-5 text-sm sm:grid-cols-[180px_1fr] sm:p-6">
           <h2 className="text-base font-semibold">AI and privacy</h2>
           <p className="max-w-prose leading-relaxed text-muted-foreground">
-            Audio is transcribed locally with Whisper on your server. Only transcript text is sent to the configured
-            OpenRouter model for analysis. Recording is always started and stopped by you, never silently.
+            Audio is transcribed by the configured speech-to-text service: AssemblyAI or Deepgram, or Whisper running on
+            your own server. Only transcript text is sent to the configured OpenRouter model for analysis. Recording is always started and stopped by you, never silently.
             AI-extracted items stay drafts until someone approves them.
           </p>
         </section>

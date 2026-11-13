@@ -281,7 +281,7 @@ One-time setup, about 2 minutes:
    ```bash
    make bot-signin
    ```
-   Open http://localhost:6080/vnc.html, press **Connect**, sign in to Google in the Chrome window, then close that window.
+   Open http://localhost:6080/vnc.html, press **Connect**, sign in to Google in the Chrome window, then quit Chrome with ⋮ → **Exit** (or Ctrl+Shift+Q) to save it.
    Running from source instead, `make bot-login` opens Chrome on your machine.
 3. That's it. Every meeting starts from that saved sign-in, so one account can be in several meetings at once.
    Each bot container runs up to `BOT_MAX_CONCURRENT` meetings in one shared Chrome; for more, `docker compose up -d --scale bot=N`.

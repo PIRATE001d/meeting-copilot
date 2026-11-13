@@ -1,6 +1,8 @@
 """Worker for notetaker bots. Each job lasts as long as its meeting, so bots get their own queue.
 Run with:  uv run arq app.workers.bot.BotWorkerSettings"""
 
+import asyncio
+import json
 import logging
 import uuid
 
@@ -54,11 +56,30 @@ async def startup(ctx):
             .values(bot_status="failed", bot_error="The bot worker restarted. Send the bot again.")
         )
         await s.commit()
+    ctx["account_status_task"] = asyncio.create_task(publish_account_status(ctx["redis"]))
+
+
+ACCOUNT_STATUS_KEY = "mc:bot:account"
+
+
+async def publish_account_status(redis) -> None:
+    """Every minute: whether the notetaker account is signed in, for Settings → System check."""
+    from app.bot.browser import account_status
+
+    while True:
+        try:
+            await redis.set(ACCOUNT_STATUS_KEY, json.dumps(account_status()), ex=180)
+        except Exception:
+            log.exception("could not publish the notetaker account status")
+        await asyncio.sleep(60)
 
 
 async def shutdown(ctx):
     from app.bot.browser import pool
 
+    task = ctx.get("account_status_task")
+    if task:
+        task.cancel()
     await pool.close()
 
 
@@ -68,6 +89,7 @@ class BotWorkerSettings:
     redis_settings = redis_settings()
     on_startup = startup
     on_shutdown = shutdown
+    health_check_interval = 60  # heartbeat for Settings → System check
     max_jobs = get_settings().bot_max_concurrent
     job_timeout = int(get_settings().bot_max_hours * 3600) + 900
     max_tries = 1

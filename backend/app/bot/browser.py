@@ -51,6 +51,29 @@ def profile_dir() -> Path:
     return _resolve(get_settings().bot_profile_dir)
 
 
+def account_status() -> dict:
+    """What the System check shows about the notetaker's Google account. Read by the bot worker,
+    which alone mounts the session, and published to Redis for the API (never the session itself)."""
+    s = get_settings()
+    if s.bot_guest:
+        return {"mode": "guest", "signed_in": False, "email": None, "saved_at": None}
+    path = session_file()
+    signed_in, saved_at = False, None
+    if path.exists():
+        saved_at = path.stat().st_mtime
+        try:
+            signed_in = _signed_in(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            signed_in = False
+    email = None
+    try:
+        info = json.loads((profile_dir() / "Local State").read_text())["profile"]["info_cache"]
+        email = next((p.get("user_name") for p in info.values() if p.get("user_name")), None)
+    except (OSError, ValueError, KeyError):
+        pass
+    return {"mode": "account", "signed_in": signed_in, "email": email, "saved_at": saved_at}
+
+
 def meeting_session() -> Path | None:
     """The saved Google session each meeting starts from, or None to join as an anonymous guest."""
     if get_settings().bot_guest:

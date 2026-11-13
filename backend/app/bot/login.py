@@ -51,7 +51,8 @@ def main(remote: bool) -> None:
     helpers = _start_remote_screen() if remote else []
     if remote:
         print(f"Open http://localhost:{VNC_PORT}/vnc.html and press Connect.")
-    print("Sign the notetaker into its Google account in the Chrome window, then close that window.")
+    print("Sign the notetaker into its Google account in the Chrome window, then quit Chrome to save it")
+    print("(menu ⋮ → Exit, or Ctrl+Shift+Q: the remote screen has no window buttons).")
     args = [chrome, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
             "--password-store=basic", "https://accounts.google.com/"]
     if getattr(os, "geteuid", lambda: -1)() == 0:
