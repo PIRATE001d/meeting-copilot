@@ -259,6 +259,16 @@ make dev          # Postgres + Redis, API :8010, worker, bot worker, web :5180
 
 Open **http://localhost:5180** → create an account → add your teammates → **Meetings** → **Send notetaker** → paste a Meet link.
 
+**Or run everything in Docker** (only Docker and a `.env` are needed, no uv or Node):
+
+```bash
+make up           # builds and starts Postgres, Redis, API, worker, bot worker and web
+```
+
+Open **http://localhost:8080**. The API also listens on :8010. Recordings, Whisper models and the bot profile live in named Docker volumes; `make down` stops the stack and keeps them. `make infra` still starts only Postgres + Redis for `make dev`.
+
+To use [AssemblyAI](https://www.assemblyai.com) instead of Deepgram, set `ASSEMBLYAI_API_KEY`, `LIVE_STT=assemblyai` and `BATCH_STT=assemblyai` (model settings are in `.env.example`).
+
 > [!TIP]
 > No meeting handy? `make sample` generates `samples/sample_meeting.wav`, a 50-second scripted meeting spoken by macOS voices. Upload it to see the whole pipeline.
 

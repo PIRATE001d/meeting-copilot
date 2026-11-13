@@ -1,5 +1,35 @@
 name: meeting-copilot
 
+# `docker compose up -d` (make infra) starts only Postgres + Redis, for running the API, worker, bot
+# and web from source (make dev). `docker compose --profile app up -d --build` (make up) runs the
+# whole app in containers: web on http://localhost:8080, API on http://localhost:8010.
+# Secrets and settings come from the repo's .env (copy .env.example); the URLs below are overridden
+# so the containers reach each other by service name.
+
+x-backend-env: &backend-env
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-vars
+    DATABASE_URL: postgresql+asyncpg://copilot:copilot@postgres:5432/copilot
+    REDIS_URL: redis://redis:6379/0
+    API_INTERNAL_URL: http://api:8010
+    FRONTEND_ORIGIN: http://localhost:8080
+
+x-backend: &backend
+  <<: *backend-env
+  build:
+    context: ./backend
+    target: app
+  profiles: [app]
+  restart: unless-stopped
+  volumes:
+    - recordings:/app/backend/data
+    - models:/app/backend/.models  # faster-whisper downloads (Whisper fallback and batch)
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_started }
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -22,6 +52,46 @@ services:
     ports:
       - "127.0.0.1:6381:6379"
 
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8010"
+    ports:
+      - "127.0.0.1:8010:8010"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 5s
+      retries: 20
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: arq app.workers.main.WorkerSettings
+    depends_on:
+      api: { condition: service_healthy }  # api applies the migrations first
+
+  bot:
+    <<: *backend
+    build:
+      context: ./backend
+      target: bot
+    command: arq app.workers.bot.BotWorkerSettings
+    shm_size: 1gb  # Chrome crashes on Docker's default 64 MB /dev/shm
+    environment:
+      <<: *backend-vars
+      BOT_HEADLESS: "true"
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    profiles: [app]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata:
+  recordings:
+  models:

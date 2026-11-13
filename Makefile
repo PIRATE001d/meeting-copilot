@@ -1,4 +1,4 @@
-.PHONY: setup infra migrate api worker bot web dev test sample sample-darija bot-login bot-use-profile
+.PHONY: setup infra up down migrate api worker bot web dev test sample sample-darija bot-login bot-use-profile
 
 setup:            ## install backend + frontend dependencies
 	cd backend && uv sync
@@ -7,6 +7,12 @@ setup:            ## install backend + frontend dependencies
 
 infra:            ## start Postgres + Redis
 	docker compose up -d
+
+up:               ## run the whole app in Docker: web :8080, API :8010
+	docker compose --profile app up -d --build
+
+down:             ## stop everything started by up/infra
+	docker compose --profile app down
 
 migrate:
 	cd backend && uv run alembic upgrade head
