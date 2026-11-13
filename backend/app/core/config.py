@@ -49,7 +49,15 @@ class Settings(BaseSettings):
     deepgram_language: str = "multi"
     deepgram_diarize: bool = True
 
-    # Batch STT for stored recordings: whisper (local) | deepgram (needs DEEPGRAM_API_KEY)
+    # AssemblyAI (live streaming and batch). Models unset = AssemblyAI's defaults; set
+    # ASSEMBLYAI_MODELS to a comma list (batch speech_models) and ASSEMBLYAI_STREAMING_MODEL
+    # (streaming speech_model, e.g. a multilingual one) to pin them.
+    assemblyai_api_key: str | None = None
+    assemblyai_models: str | None = None
+    assemblyai_streaming_model: str | None = None
+    assemblyai_diarize: bool = True
+
+    # Batch STT for stored recordings: whisper (local) | deepgram | assemblyai (each needs its API key)
     batch_stt: str = "whisper"
 
     max_upload_mb: int = 1024
@@ -68,8 +76,8 @@ class Settings(BaseSettings):
     bot_max_hours: float = 4
     bot_max_concurrent: int = 3
 
-    # Live transcription engine for /live: deepgram (streaming, needs DEEPGRAM_API_KEY; falls back
-    # to whisper without one) | whisper (local rolling window)
+    # Live transcription engine for /live: deepgram | assemblyai (streaming, need their API key; fall
+    # back to whisper without one) | whisper (local rolling window)
     live_stt: str = "deepgram"
     # When the live engine was reliable (Deepgram, no fallback), its transcript is the final one and
     # the recording isn't re-transcribed after the call. false = always re-transcribe.

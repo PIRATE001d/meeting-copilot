@@ -160,15 +160,21 @@ async def _default_connect(url: str, headers: dict):
 
 
 class DeepgramLiveTranscriber(_EventQueue):
+    # Control messages (JSON `type`) for this vendor's protocol; subclasses for other vendors override.
+    MSG_FLUSH: str | None = "Finalize"
+    MSG_CLOSE: str | None = "CloseStream"
+    MSG_KEEPALIVE: str | None = "KeepAlive"
+
     def __init__(self, api_key: str, language: str, keyterms: list[str], *, model: str = "nova-3",
-                 diarize: bool = True, whisper_language: str | None = None, connect=None, whisper_factory=None):
+                 diarize: bool = True, whisper_language: str | None = None, connect=None, whisper_factory=None,
+                 url: str | None = None, headers: dict | None = None, mapper=None):
         super().__init__()
-        self.url = build_url(model, language, diarize, keyterms)
-        self.headers = {"Authorization": f"Token {api_key}"}
+        self.url = url or build_url(model, language, diarize, keyterms)
+        self.headers = headers or {"Authorization": f"Token {api_key}"}
         self._connect = connect or _default_connect
         self._whisper_factory = whisper_factory or (
             lambda offset: WhisperLiveTranscriber(whisper_language, ", ".join(keyterms) or None, offset_samples=offset))
-        self.mapper = DeepgramEventMapper()
+        self.mapper = mapper or DeepgramEventMapper()
         self.ws = None  # None while connecting/reconnecting: audio goes to the backlog
         self.received_samples = 0  # audio handed to us so far (recording timeline)
         self.backlog = bytearray()
@@ -218,7 +224,7 @@ class DeepgramLiveTranscriber(_EventQueue):
         if self.fallback:
             await self.fallback.pause()
         else:
-            await self._control("Finalize")  # flush the pending interim into a final result
+            await self._control(self.MSG_FLUSH)  # flush the pending interim into a final result
 
     async def resume(self) -> None:
         self.paused = False
@@ -239,7 +245,7 @@ class DeepgramLiveTranscriber(_EventQueue):
             if self._forward_task:
                 await self._forward_task
         elif self.ws is not None:
-            await self._control("CloseStream")  # Deepgram sends the remaining results, then closes
+            await self._control(self.MSG_CLOSE)  # Deepgram sends the remaining results, then closes
             if self._recv_task:
                 try:
                     await asyncio.wait_for(self._recv_task, DRAIN_TIMEOUT_S if flush else 1.0)
@@ -260,8 +266,8 @@ class DeepgramLiveTranscriber(_EventQueue):
             del self.backlog[:excess]
             self.dropped_audio = True
 
-    async def _control(self, kind: str) -> None:
-        if self.ws is None:
+    async def _control(self, kind: str | None) -> None:
+        if self.ws is None or kind is None:
             return
         try:
             await self.ws.send(json.dumps({"type": kind}))
@@ -338,4 +344,4 @@ class DeepgramLiveTranscriber(_EventQueue):
         while True:
             await asyncio.sleep(min(1.0, KEEPALIVE_S / 2))
             if self.ws is not None and time.monotonic() - self._last_send >= KEEPALIVE_S:
-                await self._control("KeepAlive")
+                await self._control(self.MSG_KEEPALIVE)

@@ -23,6 +23,13 @@ def get_batch_stt():
                 _batch = DeepgramSTT()
             else:
                 log.warning("BATCH_STT=deepgram but DEEPGRAM_API_KEY is not set; using faster-whisper")
+        elif choice == "assemblyai":
+            if s.assemblyai_api_key:
+                from app.providers.stt.assemblyai import AssemblyAISTT
+
+                _batch = AssemblyAISTT()
+            else:
+                log.warning("BATCH_STT=assemblyai but ASSEMBLYAI_API_KEY is not set; using faster-whisper")
         elif choice != "whisper":
             log.warning("Unknown BATCH_STT=%r; using faster-whisper", s.batch_stt)
         if _batch is None:
