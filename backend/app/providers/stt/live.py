@@ -156,6 +156,16 @@ def make_live_transcriber(language: str | None, participant_names: list[str]) ->
         if not _warned_no_key:
             log.warning("LIVE_STT=deepgram but DEEPGRAM_API_KEY is empty; using whisper for live preview")
             _warned_no_key = True
+    elif engine == "assemblyai":
+        if s.assemblyai_api_key:
+            from app.providers.stt.assemblyai_live import AssemblyAILiveTranscriber
+
+            return AssemblyAILiveTranscriber(
+                s.assemblyai_api_key, participant_names, model=s.assemblyai_streaming_model,
+                whisper_language=whisper_language(language))
+        if not _warned_no_key:
+            log.warning("LIVE_STT=assemblyai but ASSEMBLYAI_API_KEY is empty; using whisper for live preview")
+            _warned_no_key = True
     elif engine != "whisper":
         log.warning("unknown LIVE_STT=%r; using whisper for live preview", s.live_stt)
     return WhisperLiveTranscriber(whisper_language(language), ", ".join(participant_names) or None)
