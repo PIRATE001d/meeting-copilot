@@ -15,7 +15,7 @@ function Section({ n, title, count, children, hidden }: {
 }) {
   if (hidden) return null
   return (
-    <section id={`s${n}`} className="scroll-mt-40 rounded-xl border bg-card p-5 shadow-sm sm:p-7">
+    <section id={`s${n}`} className="motion-rise scroll-mt-40 rounded-xl border bg-card p-5 shadow-sm sm:p-7" style={{ animationDelay: `${Math.min(n, 8) * 50}ms` }}>
       <h3 className="mb-5 flex items-baseline gap-3">
         <span className="text-[26px] font-light leading-none tabular-nums text-outline">{String(n).padStart(2, '0')}</span>
         <span className="border-b-2 border-primary pb-1 text-[20px] font-semibold leading-tight tracking-[-0.015em]">{title}</span>

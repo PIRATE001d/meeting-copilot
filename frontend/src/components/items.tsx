@@ -1,5 +1,5 @@
 import { AlertTriangle, Check, RotateCcw, Sparkles, X } from 'lucide-react'
-import { Badge, Button, StatusPill } from '@/components/ui/core'
+import { Badge, Button, Mark, StatusPill } from '@/components/ui/core'
 import { Tooltip } from '@/components/ui/overlay'
 import type { EvidenceItem, Meeting, ReviewStatus } from '@/lib/types'
 import { cn, fmtTs, reasonLabel } from '@/lib/utils'
@@ -57,7 +57,7 @@ export function EvidenceList({ evidence, onJump, compact }: { evidence: Evidence
   const shown = compact ? evidence.slice(0, 2) : evidence
   return (
     <div className="mt-3 space-y-1.5">
-      {shown.map((e) => (
+      {shown.map((e, i) => (
         <button
           key={e.segment_id}
           type="button"
@@ -69,7 +69,7 @@ export function EvidenceList({ evidence, onJump, compact }: { evidence: Evidence
             <span className="timecode rounded-[3px] border border-border bg-card px-1.5 py-px text-xs text-primary group-hover:border-primary/40">{fmtTs(e.start_ms)}</span>
             <span className="eyebrow text-muted-foreground">{e.speaker}</span>
           </span>
-          <span dir="auto" className="speech text-[15px] italic leading-relaxed text-foreground">“<span className="mark">{e.quote}</span>”</span>
+          <span dir="auto" className="speech text-[15px] italic leading-relaxed text-foreground">“<Mark delay={i * 160}>{e.quote}</Mark>”</span>
         </button>
       ))}
       {compact && evidence.length > 2 && <p className="pl-3 text-xs text-muted-foreground">{evidence.length - 2} more {evidence.length - 2 === 1 ? 'quote' : 'quotes'} in the transcript</p>}

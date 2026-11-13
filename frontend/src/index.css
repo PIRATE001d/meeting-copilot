@@ -139,13 +139,102 @@ body {
 /* Recording position. Tabular so columns of times line up. */
 .timecode { font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: 0.01em; }
 
-/* The one orchestrated motion: a mark being drawn in. */
+/*
+  Motion. Quick and quiet everywhere; the one slow, orchestrated motion is a mark being drawn
+  over what someone said. Things that enter rise a few pixels and fade in; things that leave
+  are faster than things that arrive.
+*/
+:root {
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+  --ease-mark: cubic-bezier(.6, .1, .2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-mark: 900ms;
+}
+
+/* The signature: a mark being drawn in. */
 @keyframes draw-mark { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
-.mark-draw { background-repeat: no-repeat; animation: draw-mark 900ms cubic-bezier(.6, .1, .2, 1) 400ms both; }
+.mark-draw { background-repeat: no-repeat; animation: draw-mark var(--dur-mark) var(--ease-mark) 400ms both; }
+/* A mark that draws when it scrolls into view (see useDrawOnView); --mark-delay staggers a list. */
+.mark[data-draw] {
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  transition: background-size var(--dur-mark) var(--ease-mark) var(--mark-delay, 0ms);
+}
+.mark[data-draw="on"] { background-size: 100% 100%; }
 
 @keyframes pulse-live { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 .live-dot { animation: pulse-live 1.4s ease-in-out infinite; }
 
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.96); } }
+@keyframes pop-out { to { opacity: 0; transform: scale(.97); } }
+@keyframes slide-in-right { from { transform: translateX(100%); } }
+@keyframes slide-out-right { to { transform: translateX(100%); } }
+@keyframes slide-in-left { from { transform: translateX(-100%); } }
+@keyframes slide-out-left { to { transform: translateX(-100%); } }
+@keyframes stamp { 0% { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes tick-in { from { opacity: 0; transform: translateY(-60%); } }
+@keyframes caret-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@keyframes settle { from { color: var(--muted-foreground); } }
+@keyframes flash-approve { from { background-color: color-mix(in oklch, var(--primary) 14%, transparent); } }
+
+/* Entering content: pages, report sections, new transcript lines. */
+.motion-rise { animation: rise-in var(--dur-slow) var(--ease-out) backwards; }
+.motion-fade { animation: fade-in var(--dur-base) var(--ease-out) backwards; }
+.motion-tabpanel[data-state="active"] { animation: fade-in var(--dur-base) var(--ease-out); }
+
+/* A transcript line that was just confirmed: it settles from the partial grey into ink. */
+.motion-settle { animation: settle 600ms var(--ease-out); }
+
+/* Radix layers: Presence waits for the exit animation before unmounting. */
+.motion-overlay[data-state="open"] { animation: fade-in var(--dur-base) var(--ease-out); }
+.motion-overlay[data-state="closed"] { animation: fade-out var(--dur-fast) var(--ease-in); }
+.motion-pop[data-state$="open"] { animation: pop-in var(--dur-base) var(--ease-out); }
+.motion-pop[data-state="closed"] { animation: pop-out var(--dur-fast) var(--ease-in); }
+.motion-sheet-right[data-state="open"] { animation: slide-in-right var(--dur-slow) var(--ease-out); }
+.motion-sheet-right[data-state="closed"] { animation: slide-out-right var(--dur-base) var(--ease-in); }
+.motion-sheet-left[data-state="open"] { animation: slide-in-left var(--dur-slow) var(--ease-out); }
+.motion-sheet-left[data-state="closed"] { animation: slide-out-left var(--dur-base) var(--ease-in); }
+
+/* A check that lands: finished processing stages, an approved item. */
+.motion-stamp { animation: stamp var(--dur-slow) var(--ease-out) backwards; }
+/* A number that changes: keyed on its value so each change replays. */
+.motion-tick { display: inline-block; animation: tick-in var(--dur-base) var(--ease-out) backwards; }
+/* One soft spruce wash over a card the moment it is approved. */
+.motion-flash-approve { animation: flash-approve 900ms var(--ease-out); }
+
+/* The caret at the end of a line still being transcribed. */
+.caret {
+  display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -0.12em;
+  border-radius: 1px; background: currentColor; animation: caret-blink 1s steps(1) infinite;
+}
+
+/* A light sweep across the progress bar of the stage that is running. */
+.motion-sheen { position: relative; overflow: hidden; }
+.motion-sheen::after {
+  content: ""; position: absolute; inset: 0; width: 40%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--card) 55%, transparent), transparent);
+  animation: sheen 1.6s var(--ease-out) infinite;
+}
+
+/* Loading placeholders: a slow sweep instead of a blink. */
+.motion-shimmer {
+  background-image: linear-gradient(90deg, var(--muted) 30%, color-mix(in oklch, var(--muted), var(--foreground) 5%) 50%, var(--muted) 70%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+    transition-duration: 0.01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+  }
+  .caret, .motion-sheen::after { animation: none !important; }
 }

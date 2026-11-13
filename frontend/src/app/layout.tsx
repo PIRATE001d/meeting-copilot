@@ -119,7 +119,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 <Icon className="size-4" />
                 <span className="flex-1">{label}</span>
                 {to === '/' && toReview > 0 && (
-                  <span className="timecode rounded-full bg-mark px-1.5 py-px text-xs text-mark-foreground dark:bg-mark/30" title={`${toReview} items to review`}>{toReview}</span>
+                  <span className="timecode overflow-hidden rounded-full bg-mark px-1.5 py-px text-xs text-mark-foreground dark:bg-mark/30" title={`${toReview} items to review`}>
+                    <span key={toReview} className="motion-tick">{toReview}</span>
+                  </span>
                 )}
               </NavLink>
             ))}
@@ -212,8 +214,8 @@ export function AppLayout() {
 
       <DialogPrimitive.Root open={menu} onOpenChange={setMenu}>
         <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0c1411]/45 lg:hidden" />
-          <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-sidebar shadow-xl focus:outline-none lg:hidden">
+          <DialogPrimitive.Overlay className="motion-overlay fixed inset-0 z-50 bg-[#0c1411]/45 lg:hidden" />
+          <DialogPrimitive.Content className="motion-sheet-left fixed inset-y-0 left-0 z-50 w-[min(18rem,85vw)] bg-sidebar shadow-xl focus:outline-none lg:hidden">
             <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
             <DialogPrimitive.Description className="sr-only">Workspace navigation</DialogPrimitive.Description>
             <DialogPrimitive.Close className="absolute right-2.5 top-[18px] rounded-md p-1.5 text-muted-foreground hover:bg-accent" aria-label="Close menu"><X className="size-4" /></DialogPrimitive.Close>
@@ -242,7 +244,7 @@ export function Page({ title, eyebrow, description, actions, children, wide }: {
 }) {
   return (
     <div className={cn('mx-auto px-4 pb-16 pt-6 sm:px-8 sm:pt-8', wide ? 'max-w-[1600px]' : 'max-w-6xl')}>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
+      <div className="motion-rise mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-border pb-6">
         <div className="min-w-0 max-w-2xl">
           {eyebrow && <div className="eyebrow mb-2 text-muted-foreground">{eyebrow}</div>}
           <h1 className="text-[28px] font-bold leading-tight tracking-[-0.025em] sm:text-[32px]">{title}</h1>
@@ -250,7 +252,7 @@ export function Page({ title, eyebrow, description, actions, children, wide }: {
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {children}
+      <div className="motion-rise [animation-delay:60ms]">{children}</div>
     </div>
   )
 }

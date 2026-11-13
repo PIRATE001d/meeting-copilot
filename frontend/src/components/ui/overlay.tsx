@@ -14,13 +14,13 @@ export function DialogContent({ className, children, title, description, side, .
   React.ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: string; side?: 'right' }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-[#0c1411]/45 backdrop-blur-[2px]" />
+      <DialogPrimitive.Overlay className="motion-overlay fixed inset-0 z-50 bg-[#0c1411]/45 backdrop-blur-[2px]" />
       <DialogPrimitive.Content
         className={cn(
           'fixed z-50 flex flex-col border bg-popover shadow-[0_24px_60px_-20px_rgb(8_20_16/0.45)] focus:outline-none',
           side === 'right'
-            ? 'inset-y-0 right-0 h-full w-full max-w-xl border-y-0 border-r-0'
-            : 'left-1/2 top-1/2 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl',
+            ? 'motion-sheet-right inset-y-0 right-0 h-full w-full max-w-xl border-y-0 border-r-0'
+            : 'motion-pop left-1/2 top-1/2 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl',
           className,
         )}
         {...props}
@@ -51,7 +51,7 @@ export function DropdownMenuContent({ className, align = 'end', ...props }: Reac
       <DropdownPrimitive.Content
         align={align}
         sideOffset={4}
-        className={cn('z-50 min-w-44 rounded-lg border bg-popover p-1 shadow-[0_12px_32px_-12px_rgb(8_20_16/0.35)]', className)}
+        className={cn('motion-pop origin-(--radix-dropdown-menu-content-transform-origin) z-50 min-w-44 rounded-lg border bg-popover p-1 shadow-[0_12px_32px_-12px_rgb(8_20_16/0.35)]', className)}
         {...props}
       />
     </DropdownPrimitive.Portal>
@@ -73,21 +73,56 @@ export const DropdownMenuLabel = ({ children }: { children: React.ReactNode }) =
 )
 
 export const Tabs = TabsPrimitive.Root
-export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
-  return <TabsPrimitive.List className={cn('flex max-w-full items-center gap-0.5 overflow-x-auto border-b scrollbar-thin', className)} {...props} />
+/** Tab row with an underline that slides to the active tab. Pass `indicator={false}` for segmented styles. */
+export function TabsList({ className, indicator = true, children, ...props }: React.ComponentProps<typeof TabsPrimitive.List> & { indicator?: boolean }) {
+  const listRef = React.useRef<HTMLDivElement>(null)
+  const barRef = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    const list = listRef.current
+    const bar = barRef.current
+    if (!indicator || !list || !bar) return
+    const place = () => {
+      const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]')
+      bar.style.opacity = active ? '1' : '0'
+      if (!active) return
+      bar.style.width = `${active.offsetWidth}px`
+      bar.style.transform = `translateX(${active.offsetLeft}px)`
+    }
+    place()
+    // Only animate moves after the first placement, so the bar doesn't slide in on mount.
+    const frame = requestAnimationFrame(() => { bar.dataset.ready = '' })
+    const mutations = new MutationObserver(place)
+    mutations.observe(list, { subtree: true, attributes: true, attributeFilter: ['data-state'] })
+    // Watch the tabs too: a label or a late web font can change a tab's width without resizing the row.
+    const resizes = new ResizeObserver(place)
+    resizes.observe(list)
+    list.querySelectorAll('[role="tab"]').forEach((t) => resizes.observe(t))
+    return () => { cancelAnimationFrame(frame); mutations.disconnect(); resizes.disconnect() }
+  }, [indicator])
+  return (
+    <TabsPrimitive.List ref={listRef} className={cn('relative flex max-w-full items-center gap-0.5 overflow-x-auto border-b scrollbar-thin', className)} {...props}>
+      {children}
+      {indicator && (
+        <span ref={barRef} aria-hidden
+          className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-0 rounded-full bg-primary data-ready:transition-[transform,width] data-ready:duration-(--dur-slow) data-ready:ease-(--ease-out)" />
+      )}
+    </TabsPrimitive.List>
+  )
 }
 export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        '-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-t-md data-[state=active]:border-primary data-[state=active]:text-foreground cursor-pointer',
+        'inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-t-md data-[state=active]:text-foreground cursor-pointer',
         className,
       )}
       {...props}
     />
   )
 }
-export const TabsContent = TabsPrimitive.Content
+export function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  return <TabsPrimitive.Content className={cn('motion-tabpanel', className)} {...props} />
+}
 
 export const TooltipProvider = TooltipPrimitive.Provider
 export function Tooltip({ content, children }: { content: React.ReactNode; children: React.ReactNode }) {
@@ -95,7 +130,7 @@ export function Tooltip({ content, children }: { content: React.ReactNode; child
     <TooltipPrimitive.Root delayDuration={200}>
       <TooltipPrimitive.Trigger asChild>{children}</TooltipPrimitive.Trigger>
       <TooltipPrimitive.Portal>
-        <TooltipPrimitive.Content sideOffset={4} className="z-50 max-w-xs rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background">
+        <TooltipPrimitive.Content sideOffset={4} className="motion-pop origin-(--radix-tooltip-content-transform-origin) z-50 max-w-xs rounded-md bg-foreground px-2.5 py-1.5 text-xs font-medium text-background">
           {content}
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>

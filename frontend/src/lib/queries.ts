@@ -1,10 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from './api'
 import { useApp } from './store'
 import { BOT_ACTIVE } from './types'
 import type {
-  Activity, Comment, Meeting, MeetingItems, MeetingListItem, Member, Overview, Project, Report, SearchResult,
+  Activity, Comment, Meeting, MeetingItems, MeetingListItem, Member, Overview, Project, Report, ReviewStatus, SearchResult,
   Task, Transcript, User, Workspace,
 } from './types'
 
@@ -126,25 +126,76 @@ export function useUpdateTask() {
   })
 }
 
+type ItemsSnapshot = [readonly unknown[], MeetingItems | undefined][]
+
+/** Shows a review decision on every cached meeting report at once; returns what to restore if the server refuses. */
+async function showReviewStatus(qc: QueryClient, ids: Set<string>, status: ReviewStatus): Promise<ItemsSnapshot> {
+  await qc.cancelQueries({ queryKey: ['items'] })
+  const snapshot = qc.getQueriesData<MeetingItems>({ queryKey: ['items'] })
+  const patch = <T extends { id: string; review_status: ReviewStatus }>(list: T[]) =>
+    list.map((i) => (ids.has(i.id) ? { ...i, review_status: status } : i))
+  qc.setQueriesData<MeetingItems>({ queryKey: ['items'] }, (old) => old && {
+    ...old,
+    key_points: patch(old.key_points), decisions: patch(old.decisions), ideas: patch(old.ideas),
+    features: patch(old.features), issues: patch(old.issues), questions: patch(old.questions),
+  })
+  return snapshot
+}
+
+function restore(qc: QueryClient, snapshot: ItemsSnapshot | undefined) {
+  snapshot?.forEach(([key, data]) => qc.setQueryData(key, data))
+}
+
+const REVIEW_KEY = ['review']
+
+type ReviewVars = {
+  type: string; id: string; review_status?: ReviewStatus; fields?: Record<string, unknown>
+  /** Offer Undo in a toast: the item's title and the status to go back to. */
+  undo?: { title: string; before: ReviewStatus }
+}
+
+/**
+ * While several review decisions are in flight, only the last one to settle refetches or rolls back,
+ * so an early answer can't overwrite a later click.
+ */
+function lastReviewInFlight(qc: QueryClient) {
+  return qc.isMutating({ mutationKey: REVIEW_KEY }) <= 1
+}
+
 export function useReviewItem() {
   const ws = useWs()
+  const qc = useQueryClient()
   const invalidate = useInvalidate()
-  return useMutation({
-    mutationFn: ({ type, id, review_status, fields }: { type: string; id: string; review_status?: string; fields?: Record<string, unknown> }) =>
+  const mutation = useMutation({
+    mutationKey: REVIEW_KEY,
+    mutationFn: ({ type, id, review_status, fields }: ReviewVars) =>
       api(`/workspaces/${ws}/items/${type}/${id}`, { method: 'PATCH', json: { review_status, fields: fields ?? {} } }),
-    onSuccess: invalidate,
-    onError,
+    onMutate: ({ id, review_status }) => (review_status ? showReviewStatus(qc, new Set([id]), review_status) : undefined),
+    // Shown from the hook, not the card: a rejected card can unmount before the request finishes.
+    onSuccess: (_data, { type, id, review_status, undo }) => {
+      if (!undo || !review_status || review_status === 'pending') return
+      toast(review_status === 'approved' ? 'Approved' : 'Rejected', {
+        description: undo.title,
+        action: { label: 'Undo', onClick: () => mutation.mutate({ type, id, review_status: undo.before }) },
+      })
+    },
+    onError: (e, _vars, snapshot) => { if (lastReviewInFlight(qc)) restore(qc, snapshot); onError(e) },
+    onSettled: () => { if (lastReviewInFlight(qc)) invalidate() },
   })
+  return mutation
 }
 
 export function useBulkReview() {
   const ws = useWs()
+  const qc = useQueryClient()
   const invalidate = useInvalidate()
   return useMutation({
+    mutationKey: REVIEW_KEY,
     mutationFn: (body: { items: { type: string; id: string }[]; review_status: 'approved' | 'rejected' | 'pending' }) =>
       api<{ updated: number }>(`/workspaces/${ws}/items/bulk-review`, { method: 'POST', json: body }),
-    onSuccess: invalidate,
-    onError,
+    onMutate: (body) => showReviewStatus(qc, new Set(body.items.map((i) => i.id)), body.review_status),
+    onError: (e, _vars, snapshot) => { if (lastReviewInFlight(qc)) restore(qc, snapshot); onError(e) },
+    onSettled: () => { if (lastReviewInFlight(qc)) invalidate() },
   })
 }
 

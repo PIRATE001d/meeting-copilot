@@ -30,18 +30,24 @@ export function ItemCard({ item, onJump, children, meta }: {
 }) {
   const review = useReviewItem()
   const [edit, setEdit] = useState(false)
+  const [approvedNow, setApprovedNow] = useState(0) // bumps on each approval this session, replaying the stamp
+  const setStatus = (st: 'approved' | 'rejected' | 'pending') => {
+    if (st === 'approved') setApprovedNow((n) => n + 1)
+    review.mutate({ type: item.type, id: item.id, review_status: st, undo: { title: itemTitle(item), before: item.review_status } })
+  }
   const rejected = item.review_status === 'rejected'
   const done = item.review_status === 'approved' || item.review_status === 'edited'
   const flagged = item.needs_review && item.review_status === 'pending'
   return (
     <article className={cn(
-      'relative overflow-hidden rounded-lg border border-l-[3px] bg-background transition-opacity',
+      'relative overflow-hidden rounded-lg border border-l-[3px] bg-background transition-[opacity,border-color] duration-300 ease-(--ease-out)',
       flagged ? 'border-l-[#c9a400] dark:border-l-mark' : done ? 'border-l-primary' : rejected ? 'border-l-outline/50 opacity-55' : 'border-l-primary/35',
     )}>
+      {approvedNow > 0 && done && <span key={approvedNow} className="motion-flash-approve pointer-events-none absolute inset-0" aria-hidden />}
       <ReviewFlags reasons={item.review_reasons} needsReview={item.needs_review} status={item.review_status} />
       <div className="px-4 pb-4 pt-3.5 sm:px-5">
-      <div className="eyebrow mb-1.5 flex items-center gap-1.5 text-muted-foreground">
-        {done ? <><BadgeCheck className="size-3.5 text-primary" /><span className="text-primary">Approved {item.type.replace('_', ' ')}</span></>
+      <div key={item.review_status} className="motion-fade eyebrow mb-1.5 flex items-center gap-1.5 text-muted-foreground">
+        {done ? <><BadgeCheck className={cn('size-3.5 text-primary', approvedNow > 0 && 'motion-stamp')} /><span className="text-primary">Approved {item.type.replace('_', ' ')}</span></>
           : rejected ? <>Rejected {item.type.replace('_', ' ')}</>
             : <><Clock3 className="size-3.5 text-mark-foreground" /><span className="text-mark-foreground">{item.type.replace('_', ' ')} · to review</span></>}
       </div>
@@ -62,7 +68,7 @@ export function ItemCard({ item, onJump, children, meta }: {
       <div className="mt-3 flex flex-wrap justify-end gap-1">
         <Button size="sm" variant="ghost" onClick={() => setEdit(true)}><Pencil /> Edit</Button>
         <ReviewButtons status={item.review_status} busy={review.isPending}
-          onSet={(st) => review.mutate({ type: item.type, id: item.id, review_status: st })} />
+          onSet={setStatus} />
       </div>
       </div>
       {edit && <EditItemDialog item={item} onClose={() => setEdit(false)} />}

@@ -153,7 +153,7 @@ export function MeetingDetailPage() {
       {(m.status === 'processing' || (m.status === 'recording' && !botActive)) && (
         <section className="rounded-xl border bg-card p-5 shadow-sm sm:p-7" aria-live="polite">
           <div className="eyebrow mb-2 flex items-center gap-2 text-primary"><span className="live-dot size-1.5 rounded-full bg-primary" />{m.status === 'recording' ? 'Live' : 'Processing'}</div>
-          <p className="text-[20px] font-semibold tracking-[-0.015em]">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
+          <p key={m.processing_stage ?? m.status} className="motion-rise text-[20px] font-semibold tracking-[-0.015em]">{m.status === 'recording' ? 'Recording in another tab or device' : `${stageLabel(m.processing_stage)}…`}</p>
           <p className="mt-1 text-sm text-muted-foreground">{m.status === 'recording' ? 'The live transcript follows along below. The report is generated as soon as recording stops.' : "You can leave this page. Processing carries on in the background and the report opens here when it's ready."}</p>
           {m.status === 'recording' && <RemoteLiveTranscript workspaceId={ws} meetingId={m.id} />}
           {m.status === 'processing' && <ol className="mt-6 grid gap-4 sm:grid-cols-4">
@@ -162,9 +162,11 @@ export function MeetingDetailPage() {
               const pct = idx < cur ? 100 : idx === cur ? Math.max(5, m.processing_progress * 100) : 0
               return (
                 <li key={st}>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${pct}%` }} /></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className={cn('h-full rounded-full bg-primary transition-[width] duration-500 ease-(--ease-out)', idx === cur && 'motion-sheen')} style={{ width: `${pct}%` }} />
+                  </div>
                   <div className={cn('mt-2 flex items-center gap-1.5 text-sm', idx <= cur ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
-                    {idx < cur && <Check className="size-3.5 text-primary" />}{stageLabel(st)}
+                    {idx < cur && <Check className="motion-stamp size-3.5 text-primary" />}{stageLabel(st)}
                   </div>
                 </li>
               )
@@ -182,12 +184,19 @@ export function MeetingDetailPage() {
           {pending.length > 0 && tab === 'report' && (
             <div className="sticky top-3 z-20 mb-8 flex lg:top-[4.25rem] flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/95 px-4 py-3 shadow-[0_8px_24px_-16px_rgb(8_20_16/0.4)] backdrop-blur sm:px-5">
               <p className="text-sm">
-                <span className="mark font-semibold">{pending.length} {pending.length === 1 ? 'item' : 'items'} to review</span>
+                <span className="mark font-semibold"><span key={pending.length} className="motion-tick">{pending.length}</span> {pending.length === 1 ? 'item' : 'items'} to review</span>
                 {flagged > 0 && <span className="ml-2 text-muted-foreground">{flagged} flagged for a closer look</span>}
               </p>
               {confident.length > 0 && (
                 <Button size="sm" loading={bulk.isPending}
-                  onClick={() => bulk.mutate({ items: confident.map((i) => ({ type: i.type, id: i.id })), review_status: 'approved' })}>
+                  onClick={() => {
+                    const picked = confident.map((i) => ({ type: i.type, id: i.id }))
+                    bulk.mutate({ items: picked, review_status: 'approved' }, {
+                      onSuccess: () => toast.success(`Approved ${picked.length} ${picked.length === 1 ? 'item' : 'items'}`, {
+                        action: { label: 'Undo', onClick: () => bulk.mutate({ items: picked, review_status: 'pending' }) },
+                      }),
+                    })
+                  }}>
                   <CheckCheck /> Approve {confident.length} unflagged
                 </Button>
               )}

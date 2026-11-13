@@ -65,7 +65,7 @@ export function CapturePanel({ meeting, onStarted }: { meeting: Meeting; onStart
       <h2 className="text-[22px] font-bold tracking-[-0.02em]">How do you want to capture this meeting?</h2>
       <p className="mb-6 mt-1.5 max-w-2xl text-[15px] leading-relaxed text-muted-foreground">Send the notetaker into a Google Meet call, record the call or the room from this browser, or use a recording or transcript you already have.</p>
       <Tabs defaultValue="bot">
-        <TabsList className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border bg-secondary p-1 sm:grid-cols-5">
+        <TabsList indicator={false} className="mb-7 grid grid-cols-2 gap-1 rounded-lg border border-border bg-secondary p-1 sm:grid-cols-5">
           {CHANNELS.map(({ value, icon: Icon, label, sub }) => (
             <TabsTrigger key={value} value={value}
               className="mb-0 h-auto flex-col gap-1 rounded-md border-b-0 px-2 py-3 text-center data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-sm">

@@ -39,6 +39,21 @@ const canCaptureTab = typeof navigator !== 'undefined' && !!navigator.mediaDevic
 
 class CaptureError extends Error {}
 
+const BAR_GAIN = [0.5, 0.85, 1, 0.7, 0.45]
+
+/** The mic level drawn as the logo's spoken-word bars; flat while paused. */
+function LevelBars({ level, active }: { level: number; active: boolean }) {
+  const v = active ? Math.min(1, level * 1.8) : 0
+  return (
+    <span className="flex h-5 items-center gap-[3px]" aria-hidden>
+      {BAR_GAIN.map((g, i) => (
+        <span key={i} className="h-full w-[3px] rounded-full bg-primary transition-transform duration-100 ease-out"
+          style={{ transform: `scaleY(${Math.max(0.15, v * g)})` }} />
+      ))}
+    </span>
+  )
+}
+
 /** Ask the user to pick the meeting tab (Google Meet, Teams or Zoom web) and share its audio. */
 async function captureTabAudio(): Promise<MediaStream> {
   const display = await navigator.mediaDevices.getDisplayMedia({
@@ -185,9 +200,7 @@ export function LiveRecorder({ workspaceId, meetingId, onDone, mode = 'call' }: 
               <CircleDot className={cn(state === 'listening' && 'live-dot')} />{state === 'listening' ? 'Listening' : 'Paused'}
             </Badge>
             <span className="timecode text-sm text-foreground">{fmtTs(elapsed * 1000)}</span>
-            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden>
-              <div className="h-full bg-primary transition-[width] duration-150" style={{ width: `${Math.min(100, level * 180)}%` }} />
-            </div>
+            <LevelBars level={level} active={state === 'listening'} />
           </div>
         )}
       </div>

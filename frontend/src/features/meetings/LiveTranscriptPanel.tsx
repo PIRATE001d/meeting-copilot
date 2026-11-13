@@ -110,21 +110,21 @@ export function LiveTranscriptPanel({ segments, partial, emptyText, className }:
     <div ref={scrollRef} onScroll={onScroll} className={cn('h-72 overflow-y-auto rounded-xl border bg-background p-4 scrollbar-thin', className)} aria-live="polite">
       {segments.length === 0 && !partial && <p className="text-sm text-muted-foreground">{emptyText}</p>}
       {turns.map((t, i) => t.speaker === undefined && t.name === undefined ? (
-        <p key={i} className="speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(t.start_ms)}</span>{t.paragraphs[0].text}</p>
+        <p key={i} className="motion-settle speech mb-2 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(t.start_ms)}</span>{t.paragraphs[0].text}</p>
       ) : (
         <div key={i} className="mb-3">
           {showSpeakers && <div className="mb-0.5 text-xs font-medium text-muted-foreground">{turnLabel(t)}</div>}
           {t.paragraphs.map((p, j) => (
-            <p key={j} className="speech mb-1.5 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(p.start_ms)}</span>{p.text}</p>
+            <p key={j} className="motion-settle speech mb-1.5 text-base leading-relaxed"><span className="timecode mr-3 font-sans text-xs text-primary">{fmtTs(p.start_ms)}</span>{p.text}</p>
           ))}
         </div>
       ))}
       {partial && (
-        <div>
+        <div className="motion-rise">
           {showSpeakers && partialLabel && partialLabel !== lastLabel && (
             <div className="mb-0.5 text-xs font-medium text-muted-foreground">{partialLabel}</div>
           )}
-          <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}</p>
+          <p className="speech text-base italic text-muted-foreground"><span className="timecode mr-3 font-sans text-xs not-italic">{fmtTs(partial.start_ms)}</span>{partial.text}<span className="caret text-primary" aria-hidden /></p>
         </div>
       )}
     </div>

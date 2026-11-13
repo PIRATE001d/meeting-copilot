@@ -2,6 +2,7 @@ import { Slot } from '@radix-ui/react-slot'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { Loader2 } from 'lucide-react'
 import * as React from 'react'
+import { useDrawOnView } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
@@ -127,7 +128,13 @@ export function StatusPill({ tone = 'neutral', children, className, pulse }: {
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-muted', className)} />
+  return <div className={cn('motion-shimmer rounded-xl bg-muted', className)} />
+}
+
+/** Highlighter stroke over quoted speech. It draws in when it scrolls into view; `delay` (ms) staggers a list. */
+export function Mark({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
+  const draw = useDrawOnView()
+  return <span ref={draw} className={cn('mark', className)} style={delay ? { '--mark-delay': `${delay}ms` } as React.CSSProperties : undefined}>{children}</span>
 }
 
 export function Spinner({ className }: { className?: string }) {

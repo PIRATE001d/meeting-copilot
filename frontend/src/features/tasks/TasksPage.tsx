@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Page } from '@/app/layout'
 import { PriorityBadge } from '@/components/items'
-import { Avatar, Badge, Button, Card, EmptyState, ErrorBox, Field, Input, NativeSelect, Skeleton, Textarea } from '@/components/ui/core'
+import { Avatar, Badge, Button, Card, EmptyState, ErrorBox, Field, Input, Mark, NativeSelect, Skeleton, Textarea } from '@/components/ui/core'
 import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useInvalidate, useMembers, useProjects, useTasks, useUpdateTask, useWs, type TaskFilters } from '@/lib/queries'
@@ -145,7 +145,7 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
             <span className="truncate">{t.meeting_title ?? 'Meeting'}</span>
             <span className="timecode flex items-center gap-0.5"><Play className="size-2.5" />{fmtTs(quote.start_ms)}</span>
           </div>
-          <p dir="auto" className="speech mt-0.5 line-clamp-3 text-start text-[14px] italic leading-snug">“<span className="mark">{quote.quote}</span>”</p>
+          <p dir="auto" className="speech mt-0.5 line-clamp-3 text-start text-[14px] italic leading-snug">“<Mark>{quote.quote}</Mark>”</p>
         </div>
       )}
       <div className="mt-2.5 flex items-center gap-2 border-t pt-2.5">
