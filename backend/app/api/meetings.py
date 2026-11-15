@@ -13,6 +13,7 @@ from app.core import activity
 from app.core.config import get_settings
 from app.core.deps import Member, SessionDep, Viewer
 from app.models import (
+    BOT_ACTIVE,
     ITEM_MODELS,
     Meeting,
     MeetingParticipant,
@@ -332,8 +333,6 @@ async def get_audio(workspace_id: uuid.UUID, meeting_id: uuid.UUID, me: Viewer, 
 
 
 # ---------- notetaker bot ----------
-
-BOT_ACTIVE = ("queued", "launching", "joining", "waiting_admission", "in_call", "leaving")
 
 
 class BotIn(BaseModel):

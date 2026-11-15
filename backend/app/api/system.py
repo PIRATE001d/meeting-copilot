@@ -74,6 +74,21 @@ async def check_notetaker_account(redis: Redis) -> dict:
     return _check("notetaker_account", label, "ok", f"Signed in as {who}.")
 
 
+async def check_calendar(redis: Redis) -> dict:
+    from app.bot.auto_join import STATUS_KEY
+
+    label = "Calendar auto-join"
+    raw = await redis.get(STATUS_KEY)
+    if raw is None:
+        return _check("calendar", label, "error", "The bot worker hasn't read the calendar yet.",
+                      "Start the bot worker, then check again.")
+    st = json.loads(raw)
+    if not st.get("ok"):
+        return _check("calendar", label, "error", st.get("error") or "Couldn't read the calendar.",
+                      "Fix BOT_CALENDAR_ICS_URL in .env and recreate the bot container.")
+    return _check("calendar", label, "ok", f"Reading the notetaker's calendar: {st.get('events', 0)} upcoming event(s).")
+
+
 async def _provider_get(client: httpx.AsyncClient, url: str, headers: dict) -> tuple[str, str]:
     """('ok' | 'invalid' | 'unreachable', detail) for a key check request."""
     try:
@@ -191,6 +206,8 @@ async def run_checks(session) -> list[dict]:
             tasks = [check_openrouter(client), *(check_stt_key(client, p) for p in stt_providers)]
             if redis_ok:
                 tasks += [check_workers(redis), check_notetaker_account(redis)]
+                if s.bot_calendar_ics_url:
+                    tasks.append(check_calendar(redis))
             results = await asyncio.gather(*tasks)
         checks = [await check_database(session)]
         checks.append(_check("redis", "Job queue (Redis)", "ok", "Connected.") if redis_ok else

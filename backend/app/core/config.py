@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     bot_silence_timeout_s: int = 300  # leave if the call has been silent this long
     bot_max_hours: float = 4
     bot_max_concurrent: int = 3  # meetings per bot worker; they share one Chrome
+    # Calendar auto-join: the notetaker account's "Secret address in iCal format" (Google Calendar →
+    # Settings → the calendar → Integrate calendar). A secret: never logged or returned by the API.
+    bot_calendar_ics_url: str | None = None
+    bot_calendar_poll_s: int = 120
+    bot_calendar_join_lead_s: int = 60  # send the bot this long before the start time
+    bot_calendar_lookahead_h: int = 48  # how far ahead Settings lists upcoming meetings
 
     # Live transcription engine for /live: deepgram | assemblyai (streaming, need their API key; fall
     # back to whisper without one) | whisper (local rolling window)

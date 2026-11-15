@@ -288,6 +288,14 @@ One-time setup, about 2 minutes:
 
 Then: **Meetings → Send notetaker → paste the Meet link → Admit the bot in Meet.**
 
+**Or let it join on its own: calendar auto-join.** Invite the notetaker's Google account to a Google Meet event, and the bot joins a minute or two before it starts. Setup:
+
+1. Signed in as the notetaker, open Google Calendar → **Settings** → its calendar → **Integrate calendar**, and copy the **Secret address in iCal format**.
+2. Put it in `.env` as `BOT_CALENDAR_ICS_URL=…` and recreate the bot container. Treat it like a password: anyone with it can read the calendar.
+3. In Saidso, an admin turns on **Settings → Calendar auto-join**, and each person who invites the notetaker turns on **Send meetings I invite the notetaker to here** in the workspace they want. The list there shows which invites the bot will join.
+
+Each person picks one workspace for their own invites, and only they can change it, so being added to someone else's workspace never redirects your meetings. The meeting is created as the organizer, who must still be a member (not a viewer) there. Invites from anyone else are ignored. In the notetaker's Google Calendar settings, set **Add invitations to my calendar** to *only if the sender is known*, so strangers can't put events on it.
+
 > [!TIP]
 > Google ties a sign-in to the profile where it happened, so copying an existing Chrome profile (`make bot-use-profile NAME="…"`) still asks for the password once. If the bot ever fails to join, it saves a screenshot of what it saw in `backend/data/bot-debug/`.
 
@@ -323,6 +331,8 @@ Recording is always visible and started by you. Let participants know they're be
 | `BOT_DEFAULT_NAME` | Name used when the bot joins as a guest (a signed-in bot shows its Google account name). |
 | `BOT_ADMIT_TIMEOUT_S` / `BOT_ALONE_TIMEOUT_S` / `BOT_SILENCE_TIMEOUT_S` | How long it waits to be admitted (600), stays after everyone leaves (120), and stays in a silent call (300). |
 | `BOT_MAX_HOURS` / `BOT_MAX_CONCURRENT` | Longest meeting (4 h) and how many bots run at once (3). |
+| `BOT_CALENDAR_ICS_URL` | The notetaker calendar's secret iCal address. Turns on calendar auto-join; each workspace still opts in under Settings. |
+| `BOT_CALENDAR_POLL_S` / `BOT_CALENDAR_JOIN_LEAD_S` | How often the calendar is read (120 s) and how early the bot is sent (at least 60 s before the start, up to one poll earlier). |
 </details>
 
 <details>
@@ -403,8 +413,7 @@ PYTHONPATH=. uv run python ../scripts/screenshots.py --email ahmed@demo.test --m
 - [x] Google Meet / Teams / Zoom web capture via tab audio
 - [x] **Notetaker bot for Google Meet**: joins as a participant, names speakers from captions, leaves on its own
 - [x] **Realtime transcript with Deepgram**: streaming live preview with speaker turns, Whisper fallback, Moroccan Darija support
-- [ ] Compare Deepgram `multi` / `ar-MA` against Whisper on Darija samples before making Deepgram the batch default
-- [ ] Calendar auto-join: invite the bot's email to an event and it joins at start time
+- [x] **Calendar auto-join**: invite the notetaker's Google account to a Meet event and it joins at start time
 - [ ] Notetaker bot for Microsoft Teams and Zoom web
 - [ ] **Phase 2: Live assistant.** Chrome extension with an in-call floating panel and live task detection
 - [ ] **Phase 3: Project intelligence.** Memory across meetings, evolving requirements, decision history, *“ask your meetings”* chat

@@ -8,10 +8,12 @@ import uuid
 
 from app.core import db
 from app.core.config import get_settings
-from app.models import Meeting
+from app.models import BOT_ACTIVE, Meeting
 from app.workers.queue import BOT_QUEUE, redis_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx logs every request URL at INFO, and the calendar's URL is a secret (app/bot/calendar.py).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 
 
@@ -52,11 +54,14 @@ async def startup(ctx):
     async with db.sessionmaker()() as s:
         await s.execute(
             update(Meeting)
-            .where(Meeting.bot_status.in_(("queued", "launching", "joining", "waiting_admission", "in_call", "leaving")))
+            .where(Meeting.bot_status.in_(BOT_ACTIVE))
             .values(bot_status="failed", bot_error="The bot worker restarted. Send the bot again.")
         )
         await s.commit()
     ctx["account_status_task"] = asyncio.create_task(publish_account_status(ctx["redis"]))
+    from app.bot.auto_join import run_forever
+
+    ctx["calendar_task"] = asyncio.create_task(run_forever(ctx["redis"]))
 
 
 ACCOUNT_STATUS_KEY = "mc:bot:account"
@@ -77,9 +82,9 @@ async def publish_account_status(redis) -> None:
 async def shutdown(ctx):
     from app.bot.browser import pool
 
-    task = ctx.get("account_status_task")
-    if task:
-        task.cancel()
+    for name in ("account_status_task", "calendar_task"):
+        if task := ctx.get(name):
+            task.cancel()
     await pool.close()
 
 

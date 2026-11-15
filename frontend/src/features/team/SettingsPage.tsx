@@ -6,6 +6,7 @@ import { TIMEZONES } from '@/features/auth/pages'
 import { DEFAULT_BOT_NAME } from '@/features/meetings/NotetakerBot'
 import { api } from '@/lib/api'
 import { onError, useWorkspaces, useWs } from '@/lib/queries'
+import { CalendarAutoJoin } from './CalendarAutoJoin'
 import { SystemCheck } from './SystemCheck'
 import { useApp } from '@/lib/store'
 import { toast } from 'sonner'
@@ -39,6 +40,10 @@ export function SettingsPage() {
           </Field>
           {isAdmin && <Button onClick={() => save.mutate()} loading={save.isPending}>Save workspace</Button>}
           </div>
+        </section>
+        <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
+          <div><h2 className="font-semibold">Calendar auto-join</h2><p className="mt-1 text-sm text-muted-foreground">Let the notetaker join Meet events on its own.</p></div>
+          <CalendarAutoJoin />
         </section>
         {isAdmin && (
           <section className="grid gap-4 p-5 sm:grid-cols-[180px_1fr] sm:p-6">
