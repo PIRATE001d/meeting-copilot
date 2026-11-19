@@ -8,15 +8,23 @@ ever sent to their own provider and never returned. Results are cached for a min
 import asyncio
 import json
 import time
+import uuid
 from typing import Any
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, WebSocket
 from redis.asyncio import Redis
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from app.bot.connect import BUSY as CONNECT_BUSY
+from app.bot.connect import DONE_KEY as CONNECT_DONE_KEY
+from app.bot.connect import STATE_KEY as CONNECT_STATE_KEY
+from app.core import db
 from app.core.config import get_settings
-from app.core.deps import Admin, SessionDep
+from app.core.deps import ACCESS_COOKIE, Admin, SessionDep
+from app.core.security import decode_access_token
+from app.models import ROLE_RANK, WorkspaceMember
+from app.workers.queue import submit
 
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["system"])
 
@@ -66,10 +74,10 @@ async def check_notetaker_account(redis: Redis) -> dict:
     if st.get("mode") == "guest":
         return _check("notetaker_account", label, "warning",
                       "The bot joins as an anonymous guest, which Google often refuses.",
-                      "Set BOT_GUEST=false and sign the notetaker in: make bot-signin")
+                      "Set BOT_GUEST=false, then sign the notetaker in with Connect.")
     if not st.get("signed_in"):
         return _check("notetaker_account", label, "error", "Not signed in, so the bot can't join meetings.",
-                      "Sign it in once: make bot-signin")
+                      "Click Connect and sign in to the notetaker's Google account.")
     who = st.get("email") or "the notetaker account"
     return _check("notetaker_account", label, "ok", f"Signed in as {who}.")
 
@@ -228,3 +236,111 @@ async def system_status(me: Admin, session: SessionDep, refresh: bool = False):
         _cache["checks"] = await run_checks(session)
         _cache["at"], _cache["wall"] = time.monotonic(), time.time()
     return {"checked_at": _cache["wall"], "checks": _cache["checks"]}
+
+
+async def _raw_connect_state(redis: Redis) -> dict:
+    raw = await redis.get(CONNECT_STATE_KEY)
+    return json.loads(raw) if raw else {"state": "idle", "error": None, "screen": None}
+
+
+def _public(state: dict) -> dict:
+    """What the /connect-bot page gets: the screen's password (it's admins only) but not its address."""
+    screen = state.get("screen")
+    mode = "screen" if screen else "window" if state["state"] == "open" else None
+    return {"state": state["state"], "error": state.get("error"), "mode": mode,
+            "password": screen["password"] if screen else None}
+
+
+@router.get("/notetaker/connect")
+async def connect_status(me: Admin):
+    """Admins only: progress of signing the notetaker into Google (app/bot/connect.py)."""
+    redis = Redis.from_url(get_settings().redis_url)
+    try:
+        return _public(await _raw_connect_state(redis))
+    finally:
+        await redis.aclose()
+
+
+@router.post("/notetaker/connect")
+async def connect_start(me: Admin):
+    """Admins only: open a sign-in window for the notetaker's Google account on the bot worker."""
+    redis = Redis.from_url(get_settings().redis_url)
+    try:
+        state = await _raw_connect_state(redis)
+        if state["state"] in CONNECT_BUSY:
+            return _public(state)  # one window at a time; opening the page again shows the same one
+        if not await redis.exists(BOT_HEARTBEAT):
+            raise HTTPException(409, "The notetaker bot worker isn't running. Start it, then try again.")
+        state = {"state": "starting", "error": None, "screen": None}
+        # Expires if the worker never picks the job up, so a later try can start again.
+        await redis.set(CONNECT_STATE_KEY, json.dumps(state), ex=120)
+        await submit("connect_account")
+        return _public(state)
+    finally:
+        await redis.aclose()
+
+
+@router.post("/notetaker/connect/done", status_code=204)
+async def connect_done(me: Admin):
+    """Admins only: the admin has signed in; close the window and save the session."""
+    redis = Redis.from_url(get_settings().redis_url)
+    try:
+        await redis.set(CONNECT_DONE_KEY, "1", ex=60)
+    finally:
+        await redis.aclose()
+
+
+async def _ws_is_admin(ws: WebSocket, workspace_id: uuid.UUID) -> bool:
+    token = ws.cookies.get(ACCESS_COOKIE)  # SameSite=Lax: other sites can't open this with it
+    user_id = decode_access_token(token) if token else None
+    if not user_id:
+        return False
+    async with db.sessionmaker()() as s:
+        role = await s.scalar(select(WorkspaceMember.role).where(
+            WorkspaceMember.workspace_id == workspace_id, WorkspaceMember.user_id == user_id))
+    return role is not None and ROLE_RANK[role] >= ROLE_RANK["admin"]
+
+
+@router.websocket("/notetaker/connect/screen")
+async def connect_screen(ws: WebSocket, workspace_id: uuid.UUID):
+    """Admins only: the sign-in window's screen. Relays the page's VNC client to the x11vnc server on
+    the bot worker, which also asks for the window's own password, while the window is open."""
+    if not await _ws_is_admin(ws, workspace_id):
+        await ws.close(code=4403)
+        return
+    redis = Redis.from_url(get_settings().redis_url)
+    try:
+        state = await _raw_connect_state(redis)
+    finally:
+        await redis.aclose()
+    screen = state.get("screen")
+    if state["state"] != "open" or not screen:
+        await ws.close(code=4404)
+        return
+    try:
+        reader, writer = await asyncio.open_connection(screen["host"], screen["port"])
+    except OSError:
+        await ws.close(code=1011)
+        return
+    await ws.accept(subprotocol="binary" if "binary" in ws.scope.get("subprotocols", []) else None)
+
+    async def page_to_screen():
+        while (msg := await ws.receive())["type"] != "websocket.disconnect":
+            writer.write(msg.get("bytes") or (msg.get("text") or "").encode())
+            await writer.drain()
+
+    async def screen_to_page():
+        while chunk := await reader.read(65536):
+            await ws.send_bytes(chunk)
+
+    tasks = [asyncio.create_task(page_to_screen()), asyncio.create_task(screen_to_page())]
+    try:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for t in tasks:
+            t.cancel()
+        writer.close()
+        try:
+            await ws.close()
+        except RuntimeError:
+            pass  # the page already closed it

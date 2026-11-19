@@ -81,8 +81,8 @@ def meeting_session() -> Path | None:
     path = session_file()
     if not path.exists():
         raise NotSignedIn(
-            "The notetaker isn't signed in to Google yet. An admin runs `make bot-signin` once, "
-            "then send the bot again."
+            "The notetaker isn't signed in to Google yet. An admin connects it once in Settings → "
+            "System check, then send the bot again."
         )
     return path
 

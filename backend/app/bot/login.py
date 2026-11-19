@@ -7,6 +7,7 @@ meetings at once.
 
   make bot-signin   Docker: open http://localhost:6080/vnc.html, sign in, close the Chrome window.
   make bot-login    Running from source: a Chrome window opens on this machine.
+  Settings → System check → Connect does the same from the web app (app/bot/connect.py).
 """
 
 import asyncio
@@ -28,9 +29,22 @@ VNC_DISPLAY = ":98"
 VNC_PORT = 6080
 
 
-def _start_remote_screen() -> list[subprocess.Popen]:
-    """A virtual screen viewable from a browser (noVNC), for signing in inside a container."""
-    os.environ["DISPLAY"] = VNC_DISPLAY
+def find_chrome() -> str | None:
+    return next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
+
+
+def chrome_command(chrome: str, profile: Path) -> list[str]:
+    args = [chrome, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+            "--password-store=basic", "https://accounts.google.com/"]
+    if getattr(os, "geteuid", lambda: -1)() == 0:
+        args.insert(1, "--no-sandbox")  # Chrome won't start as root otherwise (containers)
+    return args
+
+
+def start_remote_screen() -> list[subprocess.Popen]:
+    """A virtual screen (DISPLAY=VNC_DISPLAY) viewable from a browser (noVNC), for signing in
+    inside a container."""
+    Path(f"/tmp/.X{VNC_DISPLAY[1:]}-lock").unlink(missing_ok=True)  # left behind if a sign-in crashed
     procs = [subprocess.Popen(["Xvfb", VNC_DISPLAY, "-screen", "0", "1280x800x24", "-nolisten", "tcp"])]
     time.sleep(1)
     procs.append(subprocess.Popen(["x11vnc", "-display", VNC_DISPLAY, "-nopw", "-localhost", "-forever",
@@ -44,21 +58,18 @@ def _start_remote_screen() -> list[subprocess.Popen]:
 def main(remote: bool) -> None:
     profile = profile_dir()
     profile.mkdir(parents=True, exist_ok=True)
-    chrome = next((p for p in CHROME_PATHS if p and Path(p).exists()), None)
+    chrome = find_chrome()
     if not chrome:
         sys.exit("Google Chrome not found")
 
-    helpers = _start_remote_screen() if remote else []
+    helpers = start_remote_screen() if remote else []
     if remote:
+        os.environ["DISPLAY"] = VNC_DISPLAY
         print(f"Open http://localhost:{VNC_PORT}/vnc.html and press Connect.")
     print("Sign the notetaker into its Google account in the Chrome window, then quit Chrome to save it")
     print("(menu ⋮ → Exit, or Ctrl+Shift+Q: the remote screen has no window buttons).")
-    args = [chrome, f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
-            "--password-store=basic", "https://accounts.google.com/"]
-    if getattr(os, "geteuid", lambda: -1)() == 0:
-        args.insert(1, "--no-sandbox")  # Chrome won't start as root otherwise (containers)
     try:
-        subprocess.run(args, check=False)  # closing the window is the normal exit
+        subprocess.run(chrome_command(chrome, profile), check=False)  # closing the window is the normal exit
     finally:
         for p in helpers:
             p.terminate()

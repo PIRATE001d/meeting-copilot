@@ -10,6 +10,7 @@ import { KnowledgePage } from '@/features/knowledge/KnowledgePage'
 import { TeamPage } from '@/features/team/TeamPage'
 import { ProjectsPage } from '@/features/team/ProjectsPage'
 import { SettingsPage } from '@/features/team/SettingsPage'
+import { ConnectBotPage } from '@/features/team/ConnectBotPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -30,6 +31,7 @@ export const router = createBrowserRouter([
           { path: '/projects', element: <ProjectsPage /> },
           { path: '/team', element: <TeamPage /> },
           { path: '/settings', element: <SettingsPage /> },
+          { path: '/connect-bot', element: <ConnectBotPage /> },
         ],
       },
     ],

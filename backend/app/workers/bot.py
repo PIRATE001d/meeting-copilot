@@ -47,6 +47,14 @@ async def run_bot(ctx, meeting_id: str, workspace_id: str, url: str, bot_name: s
     await redis.delete(stop_key(meeting_id))
 
 
+async def connect_account(ctx):
+    """The /connect-bot page: a sign-in window for the notetaker's Google account (app/bot/connect.py)."""
+    from app.bot.connect import run_connect
+
+    await run_connect(ctx["redis"])
+    await publish_account_status_once(ctx["redis"])  # the System check shows the result at once
+
+
 async def startup(ctx):
     """Bots don't survive a worker restart: mark any that were mid-call as failed."""
     from sqlalchemy import update
@@ -67,13 +75,17 @@ async def startup(ctx):
 ACCOUNT_STATUS_KEY = "mc:bot:account"
 
 
-async def publish_account_status(redis) -> None:
-    """Every minute: whether the notetaker account is signed in, for Settings → System check."""
+async def publish_account_status_once(redis) -> None:
     from app.bot.browser import account_status
 
+    await redis.set(ACCOUNT_STATUS_KEY, json.dumps(account_status()), ex=180)
+
+
+async def publish_account_status(redis) -> None:
+    """Every minute: whether the notetaker account is signed in, for Settings → System check."""
     while True:
         try:
-            await redis.set(ACCOUNT_STATUS_KEY, json.dumps(account_status()), ex=180)
+            await publish_account_status_once(redis)
         except Exception:
             log.exception("could not publish the notetaker account status")
         await asyncio.sleep(60)
@@ -89,7 +101,7 @@ async def shutdown(ctx):
 
 
 class BotWorkerSettings:
-    functions = [run_bot]
+    functions = [run_bot, connect_account]
     queue_name = BOT_QUEUE
     redis_settings = redis_settings()
     on_startup = startup

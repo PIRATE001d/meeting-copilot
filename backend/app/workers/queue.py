@@ -16,7 +16,7 @@ def redis_settings() -> RedisSettings:
 
 
 BOT_QUEUE = "mc:bots"
-BOT_JOBS = {"run_bot"}
+BOT_JOBS = {"run_bot", "connect_account"}
 
 
 async def pool() -> ArqRedis:

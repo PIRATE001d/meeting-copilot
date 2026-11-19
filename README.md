@@ -277,12 +277,9 @@ To use [AssemblyAI](https://www.assemblyai.com) instead of Deepgram, set `ASSEMB
 One-time setup, about 2 minutes:
 
 1. Create a Google account for the notetaker (e.g. *Saidso Notetaker*). Meet shows its name in the call.
-2. Sign it in once. With Docker:
-   ```bash
-   make bot-signin
-   ```
-   Open http://localhost:6080/vnc.html, press **Connect**, sign in to Google in the Chrome window, then quit Chrome with ⋮ → **Exit** (or Ctrl+Shift+Q) to save it.
-   Running from source instead, `make bot-login` opens Chrome on your machine.
+2. Sign it in once: as an admin, open **Settings → System check** and click **Connect** next to *Notetaker Google account*. A tab opens showing the bot's browser; sign in to Google there and click **Done**.
+   With the bot running from source on macOS there's no virtual screen, so the Chrome window opens on that machine instead.
+   From a terminal: `make bot-signin` (Docker, then open http://localhost:6080/vnc.html) or `make bot-login` (from source).
 3. That's it. Every meeting starts from that saved sign-in, so one account can be in several meetings at once.
    Each bot container runs up to `BOT_MAX_CONCURRENT` meetings in one shared Chrome; for more, `docker compose up -d --scale bot=N`.
 
