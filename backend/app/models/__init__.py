@@ -19,7 +19,7 @@ from app.models.identity import (
     Workspace,
     WorkspaceMember,
 )
-from app.models.meeting import Meeting, MeetingParticipant, Recording, Speaker, TranscriptSegment
+from app.models.meeting import BOT_ACTIVE, Meeting, MeetingParticipant, Recording, Speaker, TranscriptSegment
 from app.models.task import Task, TaskComment
 
 # Reviewable item types, keyed by the name used in API paths and Evidence.item_type.
@@ -35,7 +35,7 @@ ITEM_MODELS = {
 }
 
 __all__ = [
-    "ITEM_MODELS", "ROLES", "ROLE_RANK", "ActivityLog", "Decision", "Evidence", "ExtractionRun",
+    "BOT_ACTIVE", "ITEM_MODELS", "ROLES", "ROLE_RANK", "ActivityLog", "Decision", "Evidence", "ExtractionRun",
     "Feature", "Idea", "Issue", "KeyPoint", "Meeting", "MeetingParticipant", "MeetingSummary",
     "Project", "Question", "Recording", "RefreshToken", "Speaker", "Task", "TaskComment",
     "TranscriptSegment", "User", "Workspace", "WorkspaceMember",

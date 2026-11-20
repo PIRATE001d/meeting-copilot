@@ -24,6 +24,8 @@ dependencies = [
   "numpy>=1.26",
   "playwright>=1.65.1",
   "websockets>=17.4",
+  "icalendar>=6",
+  "recurring-ical-events>=3",
 ]
 
 [project.optional-dependencies]

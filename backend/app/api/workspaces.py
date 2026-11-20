@@ -30,8 +30,8 @@ async def list_workspaces(user: CurrentUser, session: SessionDep):
         .order_by(Workspace.created_at)
     )
     return [
-        WorkspaceWithRole(id=w.id, name=w.name, timezone=w.timezone, bot_name=w.bot_name, role=m.role,
-                          member_id=m.id)
+        WorkspaceWithRole(id=w.id, name=w.name, timezone=w.timezone, bot_name=w.bot_name,
+                          calendar_auto_join=w.calendar_auto_join, role=m.role, member_id=m.id)
         for w, m in rows.all()
     ]
 
@@ -60,6 +60,8 @@ async def update_workspace(workspace_id: uuid.UUID, body: WorkspaceIn, me: Admin
     ws = await session.get(Workspace, workspace_id)
     ws.name, ws.timezone = body.name.strip(), body.timezone
     ws.bot_name = (body.bot_name or "").strip() or None
+    if body.calendar_auto_join is not None:
+        ws.calendar_auto_join = body.calendar_auto_join
     await session.commit()
     return ws
 

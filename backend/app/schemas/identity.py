@@ -40,6 +40,7 @@ class WorkspaceIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     timezone: str = "UTC"
     bot_name: str | None = Field(default=None, max_length=60)
+    calendar_auto_join: bool | None = None  # None leaves it as it is
 
 
 class WorkspaceOut(ORM):
@@ -47,6 +48,7 @@ class WorkspaceOut(ORM):
     name: str
     timezone: str
     bot_name: str | None = None
+    calendar_auto_join: bool = False
 
 
 class WorkspaceWithRole(WorkspaceOut):

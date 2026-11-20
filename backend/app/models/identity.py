@@ -18,6 +18,11 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(200))
     password_hash: Mapped[str] = mapped_column(String(255))
+    # The one workspace this user chose for meetings they invite the notetaker to (calendar auto-join).
+    # Set only by the user, so being added to a workspace never redirects their meetings.
+    calendar_workspace_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="SET NULL", name="fk_users_calendar_workspace_id"), nullable=True
+    )
 
 
 class RefreshToken(Base):
@@ -35,6 +40,8 @@ class Workspace(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200))
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     bot_name: Mapped[str | None] = mapped_column(String(60), nullable=True)  # name the Meet bot joins with
+    # Send the bot to Meet events its members invite the notetaker account to (app/bot/auto_join.py)
+    calendar_auto_join: Mapped[bool] = mapped_column(default=False, server_default="false")
     members: Mapped[list["WorkspaceMember"]] = relationship(back_populates="workspace")
 
 

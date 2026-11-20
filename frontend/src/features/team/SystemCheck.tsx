@@ -5,6 +5,7 @@ import { Button, ErrorBox, Skeleton } from '@/components/ui/core'
 import { api } from '@/lib/api'
 import { useWs } from '@/lib/queries'
 import { cn } from '@/lib/utils'
+import { ConnectNotetaker } from './ConnectNotetaker'
 
 type Check = { key: string; label: string; status: 'ok' | 'warning' | 'error'; detail: string; fix: string | null }
 type SystemStatus = { checked_at: number; checks: Check[] }
@@ -63,6 +64,7 @@ export function SystemCheck() {
                     <span className="sr-only"> ({c.status === 'ok' ? 'working' : c.status})</span></p>
                   <p className="text-muted-foreground">{c.detail}</p>
                   {c.fix && <p className="mt-1 text-[13px]"><span className="font-semibold">Fix:</span> <span className="break-words">{c.fix}</span></p>}
+                  {c.key === 'notetaker_account' && <ConnectNotetaker connected={c.status === 'ok'} />}
                 </div>
               </li>
             )

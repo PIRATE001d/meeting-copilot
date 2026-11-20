@@ -74,6 +74,8 @@ services:
     build:
       context: ./backend
       target: bot
+    # Google Chrome ships for x86-64 Linux only; on Apple Silicon Docker runs this image emulated.
+    platform: linux/amd64
     # Google Meet refuses headless Chrome ("You can't join this video call"), so Chrome runs as a
     # normal window on a virtual display.
     command: sh -c "rm -f /tmp/.X99-lock; Xvfb :99 -screen 0 1280x800x24 -nolisten tcp & exec arq app.workers.bot.BotWorkerSettings"
@@ -101,6 +103,7 @@ services:
     build:
       context: ./backend
       target: bot
+    platform: linux/amd64
     profiles: [signin]
     restart: "no"
     command: python -m app.bot.login --remote

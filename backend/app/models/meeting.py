@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import JSON, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Computed, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -9,11 +9,13 @@ from app.core.db import Base
 from app.models.base import TimestampMixin, uuid_pk
 
 MEETING_STATUSES = ("draft", "recording", "processing", "ready", "failed")
+BOT_ACTIVE = ("queued", "launching", "joining", "waiting_admission", "in_call", "leaving")
 PROCESSING_STAGES = ("queued", "ingest", "transcribe", "diarize", "speakers", "extract", "done")
 
 
 class Meeting(TimestampMixin, Base):
     __tablename__ = "meetings"
+    __table_args__ = (UniqueConstraint("calendar_event_key", name="uq_meetings_calendar_event_key"),)
     id: Mapped[uuid.UUID] = uuid_pk()
     workspace_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE"), index=True
@@ -39,6 +41,9 @@ class Meeting(TimestampMixin, Base):
     bot_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     bot_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
     bot_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Set when calendar auto-join created the meeting: "<event UID>|<occurrence>". Unique, so two
+    # bot workers polling the same calendar can't both send a bot to one occurrence.
+    calendar_event_key: Mapped[str | None] = mapped_column(String(600), nullable=True)
 
     participants: Mapped[list["MeetingParticipant"]] = relationship(
         back_populates="meeting", cascade="all, delete-orphan"

@@ -201,8 +201,8 @@ async def _join(page, url: str, bot_name: str, signed_in: bool, set_status: Stat
         if await name_box.is_visible():
             if signed_in:
                 # A signed-in account never gets the name box: Google signed the session out.
-                raise BotError("The notetaker's Google sign-in has expired. An admin runs `make bot-signin` "
-                               "again, then send the bot again.")
+                raise BotError("The notetaker's Google sign-in has expired. An admin connects it "
+                               "again in Settings → System check, then send the bot again.")
             await name_box.fill(bot_name)
     except BotError:
         raise

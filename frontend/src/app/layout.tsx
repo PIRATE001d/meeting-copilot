@@ -157,6 +157,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
 const SECTION: [string, string][] = [
   ['/meetings', 'Meetings'], ['/tasks', 'Tasks'], ['/projects', 'Projects'], ['/knowledge', 'Search meetings'], ['/team', 'Team'], ['/settings', 'Settings'],
+  ['/connect-bot', 'Connect the notetaker'],
 ]
 
 /** Desktop top bar: where you are, plus quick search and theme. Sticky inside the content panel. */

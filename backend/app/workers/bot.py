@@ -8,10 +8,12 @@ import uuid
 
 from app.core import db
 from app.core.config import get_settings
-from app.models import Meeting
+from app.models import BOT_ACTIVE, Meeting
 from app.workers.queue import BOT_QUEUE, redis_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+# httpx logs every request URL at INFO, and the calendar's URL is a secret (app/bot/calendar.py).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
 
 
@@ -45,6 +47,14 @@ async def run_bot(ctx, meeting_id: str, workspace_id: str, url: str, bot_name: s
     await redis.delete(stop_key(meeting_id))
 
 
+async def connect_account(ctx):
+    """The /connect-bot page: a sign-in window for the notetaker's Google account (app/bot/connect.py)."""
+    from app.bot.connect import run_connect
+
+    await run_connect(ctx["redis"])
+    await publish_account_status_once(ctx["redis"])  # the System check shows the result at once
+
+
 async def startup(ctx):
     """Bots don't survive a worker restart: mark any that were mid-call as failed."""
     from sqlalchemy import update
@@ -52,23 +62,30 @@ async def startup(ctx):
     async with db.sessionmaker()() as s:
         await s.execute(
             update(Meeting)
-            .where(Meeting.bot_status.in_(("queued", "launching", "joining", "waiting_admission", "in_call", "leaving")))
+            .where(Meeting.bot_status.in_(BOT_ACTIVE))
             .values(bot_status="failed", bot_error="The bot worker restarted. Send the bot again.")
         )
         await s.commit()
     ctx["account_status_task"] = asyncio.create_task(publish_account_status(ctx["redis"]))
+    from app.bot.auto_join import run_forever
+
+    ctx["calendar_task"] = asyncio.create_task(run_forever(ctx["redis"]))
 
 
 ACCOUNT_STATUS_KEY = "mc:bot:account"
 
 
-async def publish_account_status(redis) -> None:
-    """Every minute: whether the notetaker account is signed in, for Settings → System check."""
+async def publish_account_status_once(redis) -> None:
     from app.bot.browser import account_status
 
+    await redis.set(ACCOUNT_STATUS_KEY, json.dumps(account_status()), ex=180)
+
+
+async def publish_account_status(redis) -> None:
+    """Every minute: whether the notetaker account is signed in, for Settings → System check."""
     while True:
         try:
-            await redis.set(ACCOUNT_STATUS_KEY, json.dumps(account_status()), ex=180)
+            await publish_account_status_once(redis)
         except Exception:
             log.exception("could not publish the notetaker account status")
         await asyncio.sleep(60)
@@ -77,14 +94,14 @@ async def publish_account_status(redis) -> None:
 async def shutdown(ctx):
     from app.bot.browser import pool
 
-    task = ctx.get("account_status_task")
-    if task:
-        task.cancel()
+    for name in ("account_status_task", "calendar_task"):
+        if task := ctx.get(name):
+            task.cancel()
     await pool.close()
 
 
 class BotWorkerSettings:
-    functions = [run_bot]
+    functions = [run_bot, connect_account]
     queue_name = BOT_QUEUE
     redis_settings = redis_settings()
     on_startup = startup

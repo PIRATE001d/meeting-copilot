@@ -18,7 +18,7 @@ def test_guest_meetings_start_with_no_session(tmp_path, monkeypatch):
 
 def test_signed_in_mode_needs_a_saved_session(tmp_path, monkeypatch):
     monkeypatch.setattr(browser, "get_settings", lambda: _settings(tmp_path, guest=False))
-    with pytest.raises(browser.NotSignedIn, match="make bot-signin"):
+    with pytest.raises(browser.NotSignedIn, match="System check"):
         browser.meeting_session()
     (tmp_path / "bot-auth.json").write_text('{"cookies": [], "origins": []}')
     assert browser.meeting_session() == tmp_path / "bot-auth.json"
@@ -64,7 +64,7 @@ async def test_bot_fails_clearly_before_opening_chrome_when_not_signed_in(tmp_pa
                                 url="https://meet.google.com/abc-defg-hij", bot_name="Saidso Notetaker",
                                 token="t", set_status=set_status, should_stop=should_stop)
     assert statuses[0] == ("launching", None)
-    assert statuses[-1][0] == "failed" and "make bot-signin" in statuses[-1][1]
+    assert statuses[-1][0] == "failed" and "System check" in statuses[-1][1]
 
 
 def test_a_signed_out_session_never_replaces_a_good_one(tmp_path):
