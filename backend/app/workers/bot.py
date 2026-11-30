@@ -59,6 +59,10 @@ async def startup(ctx):
     """Bots don't survive a worker restart: mark any that were mid-call as failed."""
     from sqlalchemy import update
 
+    from app.bot.connect import DONE_KEY, STATE_KEY
+
+    # Nor does a sign-in window: left "open", the /connect-bot page would wait on it until it expired.
+    await ctx["redis"].delete(STATE_KEY, DONE_KEY)
     async with db.sessionmaker()() as s:
         await s.execute(
             update(Meeting)
