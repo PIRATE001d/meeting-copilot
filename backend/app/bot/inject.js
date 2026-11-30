@@ -5,7 +5,7 @@
 // (window.__mcAudio / window.__mcCaptions), so no network access from the page is needed.
 (() => {
   if (window.__mc) return
-  const mc = (window.__mc = { ctx: null, mix: null, trackIds: new Set(), pending: [], started: false })
+  const mc = (window.__mc = { ctx: null, mix: null, trackIds: new Set(), pending: [], sinks: [], started: false })
 
   // --- audio -------------------------------------------------------------------------------
   const addTrack = (track) => {
@@ -13,7 +13,16 @@
     if (!mc.ctx) { mc.pending.push(track); return }
     mc.trackIds.add(track.id)
     try {
-      mc.ctx.createMediaStreamSource(new MediaStream([track])).connect(mc.mix)
+      const stream = new MediaStream([track])
+      // Chrome only decodes a remote WebRTC track for Web Audio while a media element plays it. Meet
+      // plays the call through its own elements in a normal browser but not always in the server's
+      // Chrome, which then captured pure silence. A muted element keeps the bot itself silent.
+      const sink = new Audio()
+      sink.muted = true
+      sink.srcObject = stream
+      sink.play().catch(() => {})
+      mc.sinks.push(sink)
+      mc.ctx.createMediaStreamSource(stream).connect(mc.mix)
     } catch (e) { /* track ended */ }
   }
 
