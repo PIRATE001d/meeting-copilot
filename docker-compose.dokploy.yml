@@ -2,10 +2,11 @@ name: saidso
 
 # Production stack for Dokploy (Docker Compose app, compose path ./docker-compose.dokploy.yml).
 # Differences from docker-compose.yml: no host ports (Dokploy's Traefik routes the domain to `web`
-# on port 80), no profiles, a real Postgres password, HTTPS cookies, and no test database.
+# on port 80), no profiles, HTTPS cookies, and Postgres is a managed database outside this stack.
 # Settings come from Dokploy's Environment tab, which Dokploy writes to .env next to this file.
-# Required there: APP_URL, POSTGRES_PASSWORD, JWT_SECRET, DEEPGRAM_API_KEY, OPENROUTER_API_KEY and
-# OPENROUTER_MODEL.
+# Required there: APP_URL, DATABASE_URL, JWT_SECRET, DEEPGRAM_API_KEY, OPENROUTER_API_KEY and
+# OPENROUTER_MODEL. DATABASE_URL uses the asyncpg driver and asyncpg's TLS flag, e.g. for DigitalOcean:
+# postgresql+asyncpg://doadmin:PASSWORD@HOST:25060/defaultdb?ssl=require (not ?sslmode=require).
 # The bot image runs Google Chrome, which ships for x86-64 Linux only: the server must be amd64.
 
 x-backend-env: &backend-env
@@ -13,7 +14,7 @@ x-backend-env: &backend-env
     - path: .env
       required: false
   environment: &backend-vars
-    DATABASE_URL: postgresql+asyncpg://copilot:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/copilot
+    DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the managed Postgres}
     REDIS_URL: redis://redis:6379/0
     API_INTERNAL_URL: http://api:8010
     FRONTEND_ORIGIN: ${APP_URL:?set APP_URL, e.g. https://saidso.example.com}
@@ -36,24 +37,9 @@ x-backend: &backend
     - recordings:/app/backend/data
     - models:/app/backend/.models
   depends_on:
-    postgres: { condition: service_healthy }
     redis: { condition: service_started }
 
 services:
-  postgres:
-    image: postgres:16-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: copilot
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
-      POSTGRES_DB: copilot
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U copilot"]
-      interval: 5s
-      retries: 10
-
   redis:
     image: redis:7-alpine
     restart: unless-stopped
@@ -109,7 +95,6 @@ services:
       api: { condition: service_healthy }
 
 volumes:
-  pgdata:
   redisdata:
   recordings:
   models:
