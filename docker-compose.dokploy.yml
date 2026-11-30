@@ -4,7 +4,8 @@ name: saidso
 # Differences from docker-compose.yml: no host ports (Dokploy's Traefik routes the domain to `web`
 # on port 80), no profiles, a real Postgres password, HTTPS cookies, and no test database.
 # Settings come from Dokploy's Environment tab, which Dokploy writes to .env next to this file.
-# Required there: APP_URL, POSTGRES_PASSWORD, JWT_SECRET, plus the provider keys from .env.example.
+# Required there: APP_URL, POSTGRES_PASSWORD, JWT_SECRET, DEEPGRAM_API_KEY, OPENROUTER_API_KEY and
+# OPENROUTER_MODEL.
 # The bot image runs Google Chrome, which ships for x86-64 Linux only: the server must be amd64.
 
 x-backend-env: &backend-env
@@ -19,6 +20,11 @@ x-backend-env: &backend-env
     COOKIE_SECURE: "true"
     JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
     STORAGE_DIR: ./data/recordings
+    # Deepgram transcribes recordings, so Whisper never loads in normal use. It is only the live
+    # preview's backup when Deepgram drops mid-call; the tiny model keeps that under ~200 MB.
+    BATCH_STT: ${BATCH_STT:-deepgram}
+    LIVE_STT: ${LIVE_STT:-deepgram}
+    WHISPER_MODEL: ${WHISPER_MODEL:-tiny}
 
 x-backend: &backend
   <<: *backend-env
