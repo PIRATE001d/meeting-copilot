@@ -16,7 +16,9 @@ x-backend-env: &backend-env
   environment: &backend-vars
     DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL to the managed Postgres}
     REDIS_URL: redis://redis:6379/0
-    API_INTERNAL_URL: http://api:8010
+    # saidso-api, not api: Dokploy puts web on its shared network, where `api` can resolve to
+    # another project's container.
+    API_INTERNAL_URL: http://saidso-api:8010
     FRONTEND_ORIGIN: ${APP_URL:?set APP_URL, e.g. https://saidso.example.com}
     COOKIE_SECURE: "true"
     JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
@@ -51,6 +53,9 @@ services:
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8010 --proxy-headers --forwarded-allow-ips='*'"
     expose:
       - "8010"
+    networks:
+      default:
+        aliases: [saidso-api]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
       interval: 5s
@@ -89,6 +94,8 @@ services:
   web:
     build: ./frontend
     restart: unless-stopped
+    environment:
+      API_UPSTREAM: saidso-api:8010
     expose:
       - "80"  # Dokploy → Domains: service `web`, container port 80, HTTPS on
     depends_on:
