@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Bot, MessageSquareText, Mic, Plus, Search, X } from 'lucide-react'
+import { ArrowRight, Bot, Mic, Plus, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Page } from '@/app/layout'
@@ -32,7 +32,7 @@ export function MeetingsPage() {
   const filtered = !!(q || project || status)
 
   return (
-    <Page title="Meetings" eyebrow="Meeting minutes · All recordings"
+    <Page title="Meetings"
       description="Each meeting becomes a report you can check line by line against the transcript."
       wide
       actions={<>
@@ -50,8 +50,8 @@ export function MeetingsPage() {
         </NativeSelect>
         <NativeSelect value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-40" aria-label="Filter by state">
           <option value="">All states</option>
-          <option value="review">Needs review</option>
-          <option value="ready">Ready</option>
+          <option value="review">To review</option>
+          <option value="ready">Reviewed</option>
           <option value="processing">Processing</option>
           <option value="draft">Draft</option>
           <option value="failed">Failed</option>
@@ -60,7 +60,7 @@ export function MeetingsPage() {
         {meetings.data && (
           <div className="ml-auto flex items-center gap-2 px-1 text-sm text-muted-foreground">
             <span>Showing <span className="font-semibold text-foreground">{rows.length}</span> {rows.length === 1 ? 'meeting' : 'meetings'}</span>
-            {needReview > 0 && <StatusPill tone="review">{needReview} need review</StatusPill>}
+            {needReview > 0 && <StatusPill tone="review">{needReview} to review</StatusPill>}
           </div>
         )}
       </div>
@@ -84,13 +84,12 @@ export function MeetingsPage() {
               const review = m.pending_review > 0 && m.status === 'ready'
               return (
                 <li key={m.id} className={cn('border-b last:border-b-0', (botActive || m.status === 'recording') && 'bg-primary/[0.04]')}>
-                  <Link to={`/meetings/${m.id}`}
+                  <Link to={review ? `/meetings/${m.id}?tab=review` : `/meetings/${m.id}`}
                     className="group flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid md:grid-cols-[minmax(0,1fr)_10rem_6rem_7rem_9rem_7rem] md:gap-x-4 md:px-5 md:py-4">
                     <span className="w-full min-w-0 md:w-auto">
                       <span className="block truncate text-[15px] font-semibold group-hover:text-primary">{m.title}</span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {projectName(m.project_id) && <span className="eyebrow rounded-[3px] border border-border bg-muted px-1.5 py-px text-muted-foreground">{projectName(m.project_id)}</span>}
-                        {review && <span className="inline-flex items-center gap-1 rounded-[3px] bg-mark px-1.5 py-px text-xs font-semibold text-mark-foreground dark:bg-mark/25"><MessageSquareText className="size-3" />{m.pending_review} to review</span>}
                       </span>
                     </span>
                     <span className="text-sm tabular-nums">
@@ -103,10 +102,10 @@ export function MeetingsPage() {
                         : <span className="text-sm italic text-muted-foreground">Not recorded</span>}
                     </span>
                     <span className={cn('text-sm tabular-nums text-muted-foreground', !m.task_count && 'hidden md:inline')}>{m.task_count ? <><span className="font-semibold text-foreground">{m.task_count}</span> {m.task_count === 1 ? 'task' : 'tasks'}</> : '—'}</span>
-                    <span className="ml-auto md:ml-0">{botActive ? <BotBadge status={m.bot_status} /> : review ? <StatusPill tone="review">Review</StatusPill> : <MeetingStatusBadge status={m.status} stage={m.processing_stage} />}</span>
+                    <span className="ml-auto md:ml-0">{botActive ? <BotBadge status={m.bot_status} /> : <MeetingStatusBadge status={m.status} stage={m.processing_stage} pending={m.pending_review} />}</span>
                     <span className="hidden md:block md:text-right">
                       <span className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2.5 py-1 text-sm font-semibold shadow-sm transition-colors group-hover:border-primary/40 group-hover:text-primary">
-                        {m.status === 'draft' ? 'Capture' : 'Inspect'} <ArrowRight className="size-3.5" />
+                        {m.status === 'draft' ? 'Capture' : review ? 'Review' : 'Open'} <ArrowRight className="size-3.5" />
                       </span>
                     </span>
                   </Link>

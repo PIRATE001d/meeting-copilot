@@ -144,7 +144,7 @@ async function showReviewStatus(qc: QueryClient, ids: Set<string>, status: Revie
   qc.setQueriesData<MeetingItems>({ queryKey: ['items'] }, (old) => old && {
     ...old,
     key_points: patch(old.key_points), decisions: patch(old.decisions), ideas: patch(old.ideas),
-    features: patch(old.features), issues: patch(old.issues), questions: patch(old.questions),
+    features: patch(old.features), issues: patch(old.issues), questions: patch(old.questions), tasks: patch(old.tasks),
   })
   return snapshot
 }

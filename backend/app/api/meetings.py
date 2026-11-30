@@ -14,7 +14,7 @@ from app.core.config import get_settings
 from app.core.deps import Member, SessionDep, Viewer
 from app.models import (
     BOT_ACTIVE,
-    ITEM_MODELS,
+    REVIEWABLE_MODELS,
     Meeting,
     MeetingParticipant,
     Project,
@@ -111,7 +111,7 @@ async def list_meetings(workspace_id: uuid.UUID, me: Viewer, session: SessionDep
     )).all()) if ids else {}
     pending: dict[uuid.UUID, int] = {}
     if ids:
-        for model in ITEM_MODELS.values():
+        for model in REVIEWABLE_MODELS.values():
             rows = await session.execute(
                 select(model.meeting_id, func.count())
                 .where(model.meeting_id.in_(ids), model.review_status == "pending")

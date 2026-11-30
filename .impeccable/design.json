@@ -1,0 +1,500 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-20T11:21:03.460558+00:00",
+  "title": "Design System: Saidso",
+  "extensions": {
+    "colorMeta": {
+      "ledger-spruce": {
+        "role": "primary",
+        "displayName": "Ledger Spruce",
+        "canonical": "#1f5d50",
+        "dark": "#96d2c2",
+        "tonalRamp": [
+          "oklch(15% 0.022 177)",
+          "oklch(26% 0.035 177)",
+          "oklch(38% 0.048 177)",
+          "oklch(49% 0.060 177)",
+          "oklch(61% 0.060 177)",
+          "oklch(72% 0.048 177)",
+          "oklch(84% 0.035 177)",
+          "oklch(95% 0.022 177)"
+        ]
+      },
+      "ledger-spruce-foreground": {
+        "role": "primary",
+        "displayName": "On Spruce",
+        "canonical": "#ffffff",
+        "dark": "#00201a",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "marker-yellow": {
+        "role": "secondary",
+        "displayName": "Marker Yellow",
+        "canonical": "#ffde64",
+        "dark": "#e4c44d",
+        "tonalRamp": [
+          "oklch(15% 0.048 94)",
+          "oklch(26% 0.076 94)",
+          "oklch(38% 0.103 94)",
+          "oklch(49% 0.130 94)",
+          "oklch(61% 0.130 94)",
+          "oklch(72% 0.103 94)",
+          "oklch(84% 0.076 94)",
+          "oklch(95% 0.048 94)"
+        ]
+      },
+      "marker-ink": {
+        "role": "secondary",
+        "displayName": "Marker Ink",
+        "canonical": "#5c4b00",
+        "dark": "#ffe177",
+        "tonalRamp": [
+          "oklch(15% 0.029 94)",
+          "oklch(26% 0.045 94)",
+          "oklch(38% 0.061 94)",
+          "oklch(49% 0.078 94)",
+          "oklch(61% 0.078 94)",
+          "oklch(72% 0.061 94)",
+          "oklch(84% 0.045 94)",
+          "oklch(95% 0.029 94)"
+        ]
+      },
+      "mint-paper": {
+        "role": "neutral",
+        "displayName": "Mint Paper",
+        "canonical": "#f2fcf6",
+        "dark": "#101614",
+        "tonalRamp": [
+          "oklch(15% 0.004 160)",
+          "oklch(26% 0.007 160)",
+          "oklch(38% 0.009 160)",
+          "oklch(49% 0.012 160)",
+          "oklch(61% 0.012 160)",
+          "oklch(72% 0.009 160)",
+          "oklch(84% 0.007 160)",
+          "oklch(95% 0.004 160)"
+        ]
+      },
+      "sidebar-sage": {
+        "role": "neutral",
+        "displayName": "Sidebar Sage",
+        "canonical": "#e6f0eb",
+        "dark": "#0b100e",
+        "tonalRamp": [
+          "oklch(15% 0.004 165)",
+          "oklch(26% 0.007 165)",
+          "oklch(38% 0.009 165)",
+          "oklch(49% 0.011 165)",
+          "oklch(61% 0.011 165)",
+          "oklch(72% 0.009 165)",
+          "oklch(84% 0.007 165)",
+          "oklch(95% 0.004 165)"
+        ]
+      },
+      "card-white": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "dark": "#161d1a",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "secondary-mint": {
+        "role": "neutral",
+        "displayName": "Secondary Mint",
+        "canonical": "#ecf6f1",
+        "dark": "#18201d",
+        "tonalRamp": [
+          "oklch(15% 0.004 165)",
+          "oklch(26% 0.007 165)",
+          "oklch(38% 0.009 165)",
+          "oklch(49% 0.011 165)",
+          "oklch(61% 0.011 165)",
+          "oklch(72% 0.009 165)",
+          "oklch(84% 0.007 165)",
+          "oklch(95% 0.004 165)"
+        ]
+      },
+      "accent-sage": {
+        "role": "neutral",
+        "displayName": "Accent Sage",
+        "canonical": "#e0eae5",
+        "dark": "#222c28",
+        "tonalRamp": [
+          "oklch(15% 0.004 165)",
+          "oklch(26% 0.007 165)",
+          "oklch(38% 0.009 165)",
+          "oklch(49% 0.011 165)",
+          "oklch(61% 0.011 165)",
+          "oklch(72% 0.009 165)",
+          "oklch(84% 0.007 165)",
+          "oklch(95% 0.004 165)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#141d1a",
+        "dark": "#e3ece8",
+        "tonalRamp": [
+          "oklch(15% 0.005 173)",
+          "oklch(26% 0.008 173)",
+          "oklch(38% 0.010 173)",
+          "oklch(49% 0.013 173)",
+          "oklch(61% 0.013 173)",
+          "oklch(72% 0.010 173)",
+          "oklch(84% 0.008 173)",
+          "oklch(95% 0.005 173)"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#47514d",
+        "dark": "#a3b0aa",
+        "tonalRamp": [
+          "oklch(15% 0.005 170)",
+          "oklch(26% 0.008 170)",
+          "oklch(38% 0.010 170)",
+          "oklch(49% 0.013 170)",
+          "oklch(61% 0.013 170)",
+          "oklch(72% 0.010 170)",
+          "oklch(84% 0.008 170)",
+          "oklch(95% 0.005 170)"
+        ]
+      },
+      "outline-grey": {
+        "role": "neutral",
+        "displayName": "Outline Grey",
+        "canonical": "#646d69",
+        "dark": "#7f8a85",
+        "tonalRamp": [
+          "oklch(15% 0.004 168)",
+          "oklch(26% 0.006 168)",
+          "oklch(38% 0.009 168)",
+          "oklch(49% 0.011 168)",
+          "oklch(61% 0.011 168)",
+          "oklch(72% 0.009 168)",
+          "oklch(84% 0.006 168)",
+          "oklch(95% 0.004 168)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#c9d3ce",
+        "dark": "#2c3833",
+        "tonalRamp": [
+          "oklch(15% 0.004 165)",
+          "oklch(26% 0.007 165)",
+          "oklch(38% 0.009 165)",
+          "oklch(49% 0.012 165)",
+          "oklch(61% 0.012 165)",
+          "oklch(72% 0.009 165)",
+          "oklch(84% 0.007 165)",
+          "oklch(95% 0.004 165)"
+        ]
+      },
+      "success-green": {
+        "role": "status",
+        "displayName": "Success Green",
+        "canonical": "#1d7445",
+        "dark": "#89d7a0",
+        "tonalRamp": [
+          "oklch(15% 0.037 155)",
+          "oklch(26% 0.058 155)",
+          "oklch(38% 0.079 155)",
+          "oklch(49% 0.100 155)",
+          "oklch(61% 0.100 155)",
+          "oklch(72% 0.079 155)",
+          "oklch(84% 0.058 155)",
+          "oklch(95% 0.037 155)"
+        ]
+      },
+      "warning-ochre": {
+        "role": "status",
+        "displayName": "Warning Ochre",
+        "canonical": "#8a6a00",
+        "dark": "#e4c44d",
+        "tonalRamp": [
+          "oklch(15% 0.037 88)",
+          "oklch(26% 0.058 88)",
+          "oklch(38% 0.079 88)",
+          "oklch(49% 0.100 88)",
+          "oklch(61% 0.100 88)",
+          "oklch(72% 0.079 88)",
+          "oklch(84% 0.058 88)",
+          "oklch(95% 0.037 88)"
+        ]
+      },
+      "live-red": {
+        "role": "status",
+        "displayName": "Live Red",
+        "canonical": "#c62a1e",
+        "dark": "#ff6b5c",
+        "tonalRamp": [
+          "oklch(15% 0.065 29)",
+          "oklch(26% 0.101 29)",
+          "oklch(38% 0.138 29)",
+          "oklch(49% 0.175 29)",
+          "oklch(61% 0.175 29)",
+          "oklch(72% 0.138 29)",
+          "oklch(84% 0.101 29)",
+          "oklch(95% 0.065 29)"
+        ]
+      },
+      "destructive-red": {
+        "role": "status",
+        "displayName": "Destructive Red",
+        "canonical": "#ba1a1a",
+        "dark": "#ffb4ab",
+        "tonalRamp": [
+          "oklch(15% 0.064 28)",
+          "oklch(26% 0.101 28)",
+          "oklch(38% 0.138 28)",
+          "oklch(49% 0.174 28)",
+          "oklch(61% 0.174 28)",
+          "oklch(72% 0.138 28)",
+          "oklch(84% 0.101 28)",
+          "oklch(95% 0.064 28)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles; 28 px on mobile, 32 px from 640 px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Primary prompts inside a page."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All interface text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase eyebrows, table headers, pills, speaker names."
+      },
+      "speech": {
+        "displayName": "Speech",
+        "purpose": "Words a person said; italic for evidence quotes, upright for the full transcript; dir=auto."
+      },
+      "timecode": {
+        "displayName": "Timecode",
+        "purpose": "Recording positions and changing counts; tabular figures."
+      }
+    },
+    "shadows": [
+      {
+        "name": "press-lift",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Buttons, active nav item, search field."
+      },
+      {
+        "name": "menu",
+        "value": "0 12px 32px -12px rgb(8 20 16 / 0.35)",
+        "purpose": "Dropdown menus and popovers."
+      },
+      {
+        "name": "dialog",
+        "value": "0 24px 60px -20px rgb(8 20 16 / 0.45)",
+        "purpose": "Dialogs and sheets."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.2, .8, .2, 1)",
+        "purpose": "Things entering."
+      },
+      {
+        "name": "ease-in",
+        "value": "cubic-bezier(.4, 0, 1, 1)",
+        "purpose": "Things leaving."
+      },
+      {
+        "name": "ease-mark",
+        "value": "cubic-bezier(.6, .1, .2, 1)",
+        "purpose": "The marker stroke drawing in."
+      },
+      {
+        "name": "dur-fast",
+        "value": "120ms",
+        "purpose": "Exits."
+      },
+      {
+        "name": "dur-base",
+        "value": "200ms",
+        "purpose": "Fades, pops, tab panels."
+      },
+      {
+        "name": "dur-slow",
+        "value": "320ms",
+        "purpose": "Page rise, sheets, stamps."
+      },
+      {
+        "name": "dur-mark",
+        "value": "900ms",
+        "purpose": "Marker draw over evidence only."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action colour; approve, create, confirm.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg>Approve</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:0;border-radius:4px;background:var(--primary,#1f5d50);color:var(--primary-foreground,#fff);font:600 14px 'Hanken Grotesk Variable',system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:background-color .2s,transform .12s}.ds-btn-primary:hover{background:color-mix(in oklch,var(--primary,#1f5d50) 82%,black)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#f2fcf6),0 0 0 4px var(--ring,#1f5d50)}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary actions on a card or page header.",
+      "html": "<button class=\"ds-btn-outline\">Export</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:600 14px 'Hanken Grotesk Variable',system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:background-color .2s,border-color .2s,transform .12s}.ds-btn-outline:hover{border-color:color-mix(in oklch,var(--outline,#646d69) 60%,transparent);background:var(--secondary,#ecf6f1)}.ds-btn-outline:active{transform:translateY(1px)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#f2fcf6),0 0 0 4px var(--ring,#1f5d50)}"
+    },
+    {
+      "name": "Ghost Reject Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Low-weight actions; tinted red for Reject.",
+      "html": "<button class=\"ds-btn-ghost\">Reject</button>",
+      "css": ".ds-btn-ghost{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:0;border-radius:4px;background:transparent;color:var(--destructive,#ba1a1a);font:600 13px 'Hanken Grotesk Variable',system-ui,sans-serif;cursor:pointer;transition:background-color .2s}.ds-btn-ghost:hover{background:color-mix(in oklch,var(--destructive,#ba1a1a) 10%,transparent)}.ds-btn-ghost:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring,#1f5d50)}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "All single-line fields.",
+      "html": "<input class=\"ds-input\" placeholder=\"Paste a Google Meet link\">",
+      "css": ".ds-input{height:36px;width:280px;padding:6px 12px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:400 14px 'Hanken Grotesk Variable',system-ui,sans-serif;transition:border-color .2s,box-shadow .2s}.ds-input::placeholder{color:var(--muted-foreground,#47514d)}.ds-input:hover{border-color:color-mix(in oklch,var(--outline,#646d69) 60%,transparent)}.ds-input:focus-visible{outline:none;border-color:var(--primary,#1f5d50);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#1f5d50) 20%,transparent)}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill-review",
+      "description": "Uppercase state with a leading dot; review tone shown.",
+      "html": "<span class=\"ds-pill\"><span class=\"ds-pill-dot\"></span>To review</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;background:color-mix(in oklch,var(--mark,#ffde64) 60%,transparent);color:var(--mark-foreground,#5c4b00);font:600 11px/14px 'Hanken Grotesk Variable',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}.ds-pill-dot{width:6px;height:6px;border-radius:50%;background:currentColor}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat white sheet on mint paper; no shadow.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card-title\">Decisions</h3><p class=\"ds-card-body\">Ship the auth API before the Stripe work.</p></div>",
+      "css": ".ds-card{width:320px;border:1px solid var(--border,#c9d3ce);border-radius:8px;background:var(--card,#fff);padding:16px 20px;font-family:'Hanken Grotesk Variable',system-ui,sans-serif;color:var(--foreground,#141d1a)}.ds-card-title{margin:0 0 8px;font-size:15px;font-weight:600}.ds-card-body{margin:0;font-size:14px;line-height:1.5}"
+    },
+    {
+      "name": "Sidebar Nav",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Sidebar items; active has a spruce left rule.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\">Overview<span class=\"ds-nav-count\">4</span></a><a class=\"ds-nav-item\" href=\"#\">Meetings</a><a class=\"ds-nav-item\" href=\"#\">Tasks</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;width:232px;padding:8px;background:var(--sidebar,#e6f0eb);font-family:'Hanken Grotesk Variable',system-ui,sans-serif}.ds-nav-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border-left:3px solid transparent;border-radius:4px;color:var(--muted-foreground,#47514d);font-size:14px;font-weight:500;text-decoration:none;transition:background-color .15s,color .15s}.ds-nav-item:hover{background:var(--accent,#e0eae5);color:var(--foreground,#141d1a)}.ds-nav-item:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring,#1f5d50)}.ds-nav-item.is-active{border-left-color:var(--primary,#1f5d50);background:var(--card,#fff);color:var(--foreground,#141d1a);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.05)}.ds-nav-count{margin-left:auto;padding:1px 6px;border-radius:999px;background:var(--mark,#ffde64);color:var(--mark-foreground,#5c4b00);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Evidence Quote",
+      "kind": "custom",
+      "refersTo": "evidence-quote",
+      "description": "Signature: a playable quote in serif with a marker stroke.",
+      "html": "<button class=\"ds-evidence\"><span class=\"ds-evidence-meta\"><span class=\"ds-timecode\">12:04</span><span class=\"ds-speaker\">Youssef</span></span><span class=\"ds-quote\">“<span class=\"ds-mark\">I'll finish the Stripe integration by Friday.</span>”</span></button>",
+      "css": ".ds-evidence{display:flex;flex-direction:column;gap:4px;width:360px;padding:8px 12px;border:0;border-left:2px solid var(--mark,#ffde64);border-radius:4px;background:var(--secondary,#ecf6f1);text-align:left;cursor:pointer;transition:background-color .2s}.ds-evidence:hover{background:var(--accent,#e0eae5)}.ds-evidence:focus-visible{outline:none;box-shadow:0 0 0 2px var(--ring,#1f5d50)}.ds-evidence-meta{display:flex;align-items:center;gap:8px}.ds-timecode{padding:1px 6px;border:1px solid var(--border,#c9d3ce);border-radius:3px;background:var(--card,#fff);color:var(--primary,#1f5d50);font:600 12px 'Hanken Grotesk Variable',system-ui,sans-serif;font-variant-numeric:tabular-nums}.ds-speaker{color:var(--muted-foreground,#47514d);font:600 11px/14px 'Hanken Grotesk Variable',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}.ds-quote{color:var(--foreground,#141d1a);font:italic 400 15px/1.625 'Newsreader Variable',Georgia,serif}.ds-mark{background-image:linear-gradient(to bottom,transparent 14%,color-mix(in oklch,var(--mark,#ffde64) 78%,transparent) 14%,color-mix(in oklch,var(--mark,#ffde64) 78%,transparent) 90%,transparent 90%);background-repeat:no-repeat;-webkit-box-decoration-break:clone;box-decoration-break:clone;padding-inline:.15em;border-radius:.15em}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Marked-Up Minutes",
+    "overview": "Saidso looks like a set of meeting minutes that a careful reader has gone over with a highlighter. The page is pale mint paper, the interface is set in a plain grotesk, and anything a person actually said is set in a serif and struck through with a yellow marker. The interface exists to put what the AI proposed beside the words it came from, so the evidence is the one loud thing on any screen and everything around it stays quiet.\n\nDensity is that of a working tool: tight corners, hairline borders, 14 px body text, and headers that state the page and get out of the way. Controls are crisp and tactile. They are flat at rest, sit on a hairline, press down a pixel when clicked and show a clear spruce ring on focus. Motion is fast and small everywhere except one place: a marker stroke drawing across a quote, which is slow on purpose.\n\nLight and dark themes share one set of semantic tokens (`frontend/src/index.css`). The values in the frontmatter are the light theme; dark values are listed in `.impeccable/design.json`.",
+    "keyCharacteristics": [
+      "Two typefaces with two jobs: Hanken Grotesk for the interface, Newsreader for speech.",
+      "Marker yellow marks evidence and \"needs review\", and nothing else.",
+      "Ledger Spruce is the only action colour; red is reserved for live recording and destructive actions.",
+      "Flat surfaces, hairline borders, corners of 3–8 px.",
+      "Review-first: pending counts and flags are highlighted in marker yellow wherever they appear."
+    ],
+    "rules": [
+      {
+        "name": "The One Loud Thing Rule",
+        "body": "Marker Yellow belongs to evidence and to what still needs a human. A yellow element that is neither of those is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Live Rule",
+        "body": "Red appears only for live recording or a destructive action. Errors use Destructive Red at a 5–12% tint, never as a solid fill except on a destructive button. Overdue work is Warning Ochre; blocked work is Outline Grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Muted Avatars Rule",
+        "body": "Person avatars use a hashed hue at low chroma (`oklch(0.52 0.07 h)`) so people never compete with spruce or the marker.",
+        "section": "colors"
+      },
+      {
+        "name": "The Speech Is Serif Rule",
+        "body": "Only words a person spoke are set in Newsreader. UI copy, AI summaries and labels are never set in the serif, and spoken quotes are never set in the grotesk.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "Timecodes, counts and stats use tabular figures so columns and ticking numbers don't jitter.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Stack Rule",
+        "body": "Cards never cast shadows. If something needs to stand apart, change its tone or border before reaching for a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** set every spoken quote in Newsreader italic with `dir=\"auto\"`, so Arabic, Darija and French quotes render correctly side by side.",
+      "**Do** attach a timecode chip to every quote that can be played.",
+      "**Do** keep motion quick (120–320 ms, ease-out in, faster ease-in out) and reserve the 900 ms marker draw for evidence.",
+      "**Do** respect `prefers-reduced-motion`; the global rule in `index.css` cuts animations to near zero.",
+      "**Do** show uncertainty states (unassigned, flagged, AI-suggested) as visible badges, never by hiding the item.",
+      "**Do** keep a visible spruce focus ring on every interactive element."
+    ],
+    "donts": [
+      "**Don't** use Marker Yellow for decoration, promotion or generic highlights.",
+      "**Don't** use red for anything but live recording and destructive actions.",
+      "**Don't** put shadows on cards or nest cards inside cards.",
+      "**Don't** use corners larger than 8 px outside the content panel.",
+      "**Don't** center empty states or page headers; the system reads top-left like a document.",
+      "**Don't** introduce a third typeface or set interface copy in the serif."
+    ]
+  }
+}
