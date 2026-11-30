@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EvidenceList, ReviewFlags } from '@/components/items'
 import { Badge, Button, Field, Input, NativeSelect, Spinner, Textarea } from '@/components/ui/core'
+import { ConfirmDialog } from '@/components/ui/confirm'
 import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
 import { onError, useInvalidate, useMembers, useProjects, useTaskComments, useTaskHistory, useUpdateTask, useWs } from '@/lib/queries'
@@ -21,6 +22,7 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
   const ws = useWs()
   const qc = useQueryClient()
   const invalidate = useInvalidate()
+  const [deleting, setDeleting] = useState(false)
   const members = useMembers()
   const projects = useProjects()
   const task = useQuery({ queryKey: ['task', ws, taskId], queryFn: () => api<Task>(`/workspaces/${ws}/tasks/${taskId}`) })
@@ -135,7 +137,9 @@ export function TaskDrawer({ taskId, onClose }: { taskId: string; onClose: () =>
               </ul>
             </div>
             <div className="border-t pt-4">
-              <Button variant="ghost" className="text-destructive" onClick={() => confirm('Delete this task and its comments? This cannot be undone.') && del.mutate()}><Trash2 /> Delete task</Button>
+              <Button variant="ghost" className="text-destructive" onClick={() => setDeleting(true)}><Trash2 /> Delete task</Button>
+              <ConfirmDialog open={deleting} onOpenChange={setDeleting} title="Delete this task?" description="The task and its comments are deleted. This can't be undone."
+                confirmLabel="Delete task" loading={del.isPending} onConfirm={() => del.mutate()} />
             </div>
           </div>
         )}

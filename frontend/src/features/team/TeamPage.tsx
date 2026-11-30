@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Page } from '@/app/layout'
+import { ConfirmDialog } from '@/components/ui/confirm'
 import { Avatar, Badge, Button, Card, ErrorBox, Field, Input, NativeSelect, Skeleton } from '@/components/ui/core'
 import { Dialog, DialogContent } from '@/components/ui/overlay'
 import { api } from '@/lib/api'
@@ -17,10 +18,11 @@ export function TeamPage() {
   const [params] = useSearchParams()
   const [editing, setEditing] = useState<Member | 'new' | null>(params.get('welcome') ? 'new' : null)
   const qc = useQueryClient()
+  const [removing, setRemoving] = useState<Member | null>(null)
   const isAdmin = me?.role === 'owner' || me?.role === 'admin'
   const remove = useMutation({
     mutationFn: (id: string) => api(`/workspaces/${ws}/members/${id}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['members'] }),
+    onSuccess: () => { setRemoving(null); qc.invalidateQueries({ queryKey: ['members'] }) },
     onError,
   })
 
@@ -47,7 +49,7 @@ export function TeamPage() {
                   {!m.user_id && <Badge variant="outline">No account</Badge>}
                 </div>
                 <div className="text-sm text-muted-foreground">
-                  {m.email ?? 'No email'}{m.aliases.length > 0 && <span className="ml-2">Also called {m.aliases.join(', ')}</span>}
+                  {m.email ?? 'No email'}{m.aliases.length > 0 && <span className="ml-2">Also called {m.aliases.map((a, i) => <span key={a}>{i > 0 && ', '}<span dir="auto" className="speech italic text-foreground">“{a}”</span></span>)}</span>}
                 </div>
               </div>
               <Badge variant="secondary" className="capitalize">{m.role}</Badge>
@@ -56,7 +58,7 @@ export function TeamPage() {
               )}
               {isAdmin && m.id !== me?.member_id && (
                 <Button size="icon-sm" variant="ghost" aria-label={`Remove ${m.display_name}`}
-                  onClick={() => confirm(`Remove ${m.display_name} from the workspace?`) && remove.mutate(m.id)}><Trash2 /></Button>
+                  onClick={() => setRemoving(m)}><Trash2 /></Button>
               )}
             </div>
           ))}
@@ -65,6 +67,9 @@ export function TeamPage() {
       {members.data?.length === 1 && !editing && (
         <p className="mt-4 flex items-center gap-2 text-sm text-muted-foreground"><Users className="size-4" /> It's just you for now. Add teammates so tasks can be assigned to them.</p>
       )}
+      <ConfirmDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)} title={`Remove ${removing?.display_name ?? ''} from the workspace?`}
+        description="They lose access to its meetings and tasks. Tasks assigned to them stay on the board, unassigned."
+        confirmLabel="Remove member" loading={remove.isPending} onConfirm={() => removing && remove.mutate(removing.id)} />
       {editing && <MemberDialog member={editing === 'new' ? null : editing} canSetRole={isAdmin} onClose={() => setEditing(null)} />}
     </Page>
   )

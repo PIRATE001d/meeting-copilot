@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { Check, Pencil, Play, Search, Sparkles, Users, X } from 'lucide-react'
+import { Check, Pencil, Play, RefreshCw, Search, Sparkles, Users, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Avatar, Button, Card, EmptyState, Input, NativeSelect, Skeleton, StatusPill, Textarea } from '@/components/ui/core'
 import { Tooltip } from '@/components/ui/overlay'
@@ -15,7 +15,7 @@ const COLORS = ['text-[#1f5d50] dark:text-[#6cc2a8]', 'text-[#7a4b8c] dark:text-
 
 export interface TranscriptHandle { jumpTo: (segmentId: string, startMs: number) => void }
 
-export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; highlight?: string | null }>(function TranscriptView({ meeting, highlight }, ref) {
+export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; highlight?: string | null; onRerun?: () => void; rerunning?: boolean }>(function TranscriptView({ meeting, highlight, onRerun, rerunning }, ref) {
   const ws = useWs()
   const tr = useTranscript(meeting.id)
   const qc = useQueryClient()
@@ -153,7 +153,8 @@ export const TranscriptView = forwardRef<TranscriptHandle, { meeting: Meeting; h
 
       <Card className="h-fit p-5 shadow-sm lg:sticky lg:top-[4.5rem]">
         <h3 className="flex items-center gap-2 text-[15px] font-semibold"><Users className="size-4 text-muted-foreground" />Who is speaking</h3>
-        <p className="mb-4 mt-1 text-sm text-muted-foreground">Match each voice to a participant. Re-run the AI analysis afterwards so the report uses the right names.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Match each voice to a participant, then re-run the AI analysis so the report and its owners use the right names.</p>
+        {onRerun && <Button size="sm" variant="outline" className="mb-5 mt-3" onClick={onRerun} loading={rerunning}><RefreshCw /> Re-run AI analysis</Button>}
         <div className="space-y-5">
           {tr.data.speakers.map((sp) => {
             const suggestion = sp.suggested_participant_id && !sp.confirmed ? participants[sp.suggested_participant_id] : null

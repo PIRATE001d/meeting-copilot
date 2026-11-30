@@ -13,7 +13,7 @@ colors:
   accent-sage: "#e0eae5"
   ink: "#141d1a"
   muted-ink: "#47514d"
-  outline-grey: "#707975"
+  outline-grey: "#646d69"
   hairline: "#c9d3ce"
   success-green: "#1d7445"
   warning-ochre: "#8a6a00"
@@ -163,7 +163,7 @@ A cool, low-chroma mint-and-sage neutral range with one deep green for work and 
 ### Named Rules
 **The One Loud Thing Rule.** Marker Yellow belongs to evidence and to what still needs a human. A yellow element that is neither of those is a bug.
 
-**The Red Means Live Rule.** Red appears only for live recording or a destructive action. Errors use Destructive Red at a 5–12% tint, never as a solid fill except on a destructive button.
+**The Red Means Live Rule.** Red appears only for live recording or a destructive action. Errors use Destructive Red at a 5–12% tint, never as a solid fill except on a destructive button. Overdue work is Warning Ochre; blocked work is Outline Grey.
 
 **The Muted Avatars Rule.** Person avatars use a hashed hue at low chroma (`oklch(0.52 0.07 h)`) so people never compete with spruce or the marker.
 
@@ -180,8 +180,8 @@ A cool, low-chroma mint-and-sage neutral range with one deep green for work and 
 - **Title** (600, 18–20 px, −0.015em): section titles; report sections pair a light 26 px outline-grey index number ("01") with a 20 px title underlined in spruce.
 - **Card title** (600, 15 px): card headers and empty-state titles.
 - **Body** (400, 14 px; 15 px for page descriptions): everything else. Long text caps at 70ch.
-- **Label** (600, 11 px, 0.06em, uppercase): eyebrows above titles, table headers, status pills, speaker names.
-- **Speech** (Newsreader italic, 15 px, relaxed leading): transcript lines and evidence quotes, always with `dir="auto"`.
+- **Label** (600, 11 px, 0.06em, uppercase): table headers, status pills, speaker names. Never as a kicker above a heading.
+- **Speech** (Newsreader, 15 px, relaxed leading, always `dir="auto"`): italic for quotes pulled out as evidence; upright for the full transcript, which is read at length.
 - **Timecode** (600, 12 px, tabular figures): recording positions and counts that change.
 
 ### Named Rules
@@ -193,7 +193,7 @@ A cool, low-chroma mint-and-sage neutral range with one deep green for work and 
 
 A fixed 256 px sidebar on a sage frame; the content panel sits inset from it with a 16 px top-left radius and a hairline edge, as if a sheet of paper were laid on the desk. A 56 px translucent top bar (blurred Mint Paper at 82%) holds breadcrumbs and a search field.
 
-Pages center in a `max-w-6xl` (1152 px) column, or 1600 px for wide views such as the board, with 16 px side padding on mobile and 32 px from 640 px. Every page opens with a header (optional eyebrow, display title, description up to `max-w-2xl`, actions on the right) separated by a hairline and 32 px of space.
+Pages center in a `max-w-6xl` (1152 px) column, or 1600 px for wide views such as the board, with 16 px side padding on mobile and 32 px from 640 px. Every page opens with a header (display title, description up to `max-w-2xl`, actions on the right) separated by a hairline and 32 px of space.
 
 Below 1024 px the sidebar becomes a slide-out sheet (`min(18rem, 85vw)`) and a 56 px mobile header appears with the logo and a "New" button. Tables scroll inside their card; nothing scrolls sideways at 375 px.
 
@@ -252,6 +252,9 @@ Crisp and tactile: flat colour on a hairline, a one-pixel press on click, a ring
 
 ### Evidence Quote (signature)
 The component the whole system is built around. A button-like block on Secondary Mint with a 2 px marker-yellow left rule. The top line has a timecode chip (3 px corners, white, spruce tabular text) and the speaker as an uppercase label. Below it the quote is set in Newsreader italic inside curly quotes, with a marker stroke that draws across it over 900 ms when it scrolls into view, staggered 160 ms per quote. Clicking plays that moment.
+
+### Review Queue
+The Review tab of a meeting: pending items only, flagged first and then in spoken order, each a card with its type, the AI's flags, its quotes and labelled Edit / Reject / Approve buttons. A sticky bar counts what's left ("7 of 21 left to review") and approves everything unflagged with Undo. `j`/`k` move between items, `a`/`r` approve or reject, and focus moves to the next item. When the queue empties it says so and offers the report.
 
 ### AI Flag Banner
 A full-width strip across the top of a flagged item: marker yellow at 35% with a stronger marker bottom border, a warning icon, "AI flag: check this one closely", then the reasons in 13 px.

@@ -45,7 +45,8 @@ const REASON_LABELS: Record<string, string> = {
 }
 
 export function reasonLabel(r: string): string {
-  if (r.startsWith('ai_flagged: ')) return `AI: ${r.slice(12)}`
+  // The model cites transcript lines by internal id (S0002); readers know them as line numbers.
+  if (r.startsWith('ai_flagged: ')) return r.slice(12).replace(/\bS0*(\d+)\b/g, 'line $1')
   if (r.startsWith('deadline_needs_confirmation: ')) return `Deadline to confirm: ${r.split(': ')[1]}`
   if (r.startsWith('possible_duplicate_of_task:')) return 'Possible duplicate of an existing task'
   if (r.startsWith('assignee_changed_during_meeting') || r.startsWith('due_changed_during_meeting'))

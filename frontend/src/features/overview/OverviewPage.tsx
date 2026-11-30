@@ -2,6 +2,7 @@ import { ArrowRight, BadgeCheck, Bot, CalendarDays, CheckCircle2, CircleCheck, C
 import { Link } from 'react-router-dom'
 import { Page } from '@/app/layout'
 import { MeetingStatusBadge, PriorityBadge } from '@/components/items'
+import { DomainStatus } from '@/features/meetings/ItemCard'
 import { Avatar, Button, EmptyState, ErrorBox, SectionTitle, Skeleton, StatusPill } from '@/components/ui/core'
 import { useMe, useOverview } from '@/lib/queries'
 import { activitySentence, cn, daysUntil, dueLabel, fmtDate, fmtDuration, fmtTime, fmtTs } from '@/lib/utils'
@@ -12,10 +13,10 @@ export function OverviewPage() {
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const toReview = ov.data?.needs_review.reduce((n, r) => n + r.pending, 0) ?? 0
+  const pendingFor = (id: string) => ov.data?.needs_review.find((r) => r.meeting_id === id)?.pending ?? (ov.data ? 0 : undefined)
 
   return (
     <Page
-      eyebrow={<>Meeting minutes · <span className="text-primary">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</span></>}
       title={`${greeting}, ${me.data?.name.split(' ')[0] ?? ''}`}
       description={ov.data ? (toReview ? <><span className="mr-1.5 rounded-[3px] bg-mark px-1.5 py-px font-semibold text-mark-foreground dark:bg-mark/25">{toReview} {toReview === 1 ? 'item' : 'items'}</span>extracted and waiting for you to check against the transcript.</> : 'Nothing is waiting for review.') : ' '}
       actions={<>
@@ -37,7 +38,7 @@ export function OverviewPage() {
                 <ul className="space-y-2">
                   {ov.data.needs_review.slice(0, 6).map((r) => (
                     <li key={r.meeting_id}>
-                      <Link to={`/meetings/${r.meeting_id}?tab=report`}
+                      <Link to={`/meetings/${r.meeting_id}?tab=review`}
                         className="group flex items-center gap-4 rounded-xl border bg-card p-3 shadow-sm transition-colors hover:border-outline/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-4">
                         <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-mark text-xl font-bold tabular-nums text-mark-foreground dark:bg-mark/25">{r.pending}</span>
                         <span className="min-w-0 flex-1">
@@ -45,7 +46,7 @@ export function OverviewPage() {
                           <span className="text-sm text-muted-foreground">{r.pending} {r.pending === 1 ? 'item' : 'items'} to approve, edit or reject</span>
                         </span>
                         <span className="hidden items-center gap-1.5 rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-semibold transition-colors group-hover:border-primary/40 group-hover:text-primary sm:flex">
-                          Review items <ArrowRight className="size-4" />
+                          Review <ArrowRight className="size-4" />
                         </span>
                       </Link>
                     </li>
@@ -89,8 +90,7 @@ export function OverviewPage() {
                             </span>
                           </span>
                           <span className="flex items-center gap-3">
-                            <MeetingStatusBadge status={m.status} stage={m.processing_stage} />
-                            {m.status === 'ready' && <span className="hidden text-sm font-semibold text-primary md:inline">Open report</span>}
+                            <MeetingStatusBadge status={m.status} stage={m.processing_stage} pending={pendingFor(m.id)} />
                           </span>
                         </Link>
                       </li>
@@ -110,16 +110,16 @@ export function OverviewPage() {
                     const quote = d.evidence?.[0]
                     return (
                       <li key={d.id}>
-                        <Link to={`/meetings/${d.meeting_id}`} className="group flex gap-3 rounded-xl border border-l-[3px] border-l-primary bg-card p-4 shadow-sm hover:border-outline/50 hover:border-l-primary">
+                        <Link to={`/meetings/${d.meeting_id}?tab=report`} className="group flex gap-3 rounded-xl border bg-card p-4 hover:border-outline/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           <BadgeCheck className="mt-0.5 size-5 shrink-0 text-primary" />
                           <span className="min-w-0">
-                            <span className="block font-semibold leading-snug group-hover:text-primary">{d.title}</span>
-                            {quote && <span className="speech mt-1 block text-[15px] italic leading-relaxed text-muted-foreground">“{quote.quote}”</span>}
+                            <span dir="auto" className="block font-semibold leading-snug group-hover:text-primary">{d.title}</span>
+                            {quote && <span dir="auto" className="speech mt-1 block text-[15px] italic leading-relaxed text-muted-foreground">“{quote.quote}”</span>}
                             <span className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
                               <span>{d.meeting_title}</span>
                               {quote && <span className="timecode rounded-[3px] border border-border bg-secondary px-1.5 text-xs text-primary">{fmtTs(quote.start_ms)}</span>}
-                              {d.finality === 'provisional' && <StatusPill tone="review">Provisional</StatusPill>}
-                              {d.review_status === 'pending' ? <StatusPill>Not reviewed</StatusPill> : d.review_status !== 'rejected' && <StatusPill tone="success">Approved</StatusPill>}
+                              {d.finality === 'provisional' && <DomainStatus value="provisional" />}
+                              {d.review_status === 'pending' && <StatusPill tone="review">To review</StatusPill>}
                             </span>
                           </span>
                         </Link>
@@ -134,7 +134,7 @@ export function OverviewPage() {
           <aside className="space-y-6">
             <section className="rounded-xl border bg-card p-5 shadow-sm">
               <SectionTitle icon={CircleCheck} className="border-b border-border pb-3" action={<Link to="/tasks?mine=1" className="flex items-center gap-1 text-sm font-semibold text-primary hover:underline">Open board <ArrowRight className="size-4" /></Link>}>Your tasks</SectionTitle>
-              <div className="eyebrow mb-2 text-muted-foreground">Assigned to you</div>
+              <h3 className="mb-2 text-[13px] font-semibold">Assigned to you</h3>
               {ov.data.my_tasks.length === 0 ? <p className="text-sm text-muted-foreground">Nothing is assigned to you.</p> : (
                 <ul className="space-y-1.5">
                   {ov.data.my_tasks.map((t) => (
@@ -142,7 +142,7 @@ export function OverviewPage() {
                       <Link to={`/tasks?task=${t.id}`} className="block rounded-lg border border-border bg-secondary px-3 py-2.5 hover:border-outline/50">
                         <span className="block text-sm font-semibold leading-snug">{t.title}</span>
                         <span className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
-                          {t.due_date && <span className={cn('rounded-[3px] px-1.5 py-px font-semibold', daysUntil(t.due_date) < 0 ? 'bg-destructive/12 text-destructive' : 'bg-mark text-mark-foreground dark:bg-mark/25')}>{dueLabel(t.due_date)}</span>}
+                          {t.due_date && <span className={cn('rounded-[3px] px-1.5 py-px font-semibold', daysUntil(t.due_date) < 0 ? 'bg-warning/12 text-warning' : 'bg-muted text-muted-foreground')}>{dueLabel(t.due_date)}</span>}
                           <PriorityBadge priority={t.priority} source={t.priority_source} />
                         </span>
                       </Link>
@@ -153,7 +153,7 @@ export function OverviewPage() {
 
               <div className="mt-5 border-t pt-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="eyebrow text-muted-foreground">Next two weeks</span>
+                  <h3 className="text-[13px] font-semibold">Next two weeks</h3>
                   <span className="text-xs text-muted-foreground">{ov.data.upcoming_deadlines.length} {ov.data.upcoming_deadlines.length === 1 ? 'item' : 'items'}</span>
                 </div>
                 {ov.data.upcoming_deadlines.length === 0 ? <p className="text-sm text-muted-foreground">No deadlines coming up.</p> : (
@@ -162,7 +162,7 @@ export function OverviewPage() {
                       const n = daysUntil(t.due_date!)
                       return (
                         <li key={t.id} className="flex items-start gap-3 text-sm">
-                          <span className={cn('w-14 shrink-0 rounded-md py-1 text-center text-xs font-bold tabular-nums', n < 0 ? 'bg-destructive/12 text-destructive' : 'bg-mark text-mark-foreground dark:bg-mark/25')}>
+                          <span className={cn('w-14 shrink-0 rounded-md py-1 text-center text-xs font-bold tabular-nums', n < 0 ? 'bg-warning/12 text-warning' : 'bg-muted text-foreground')}>
                             {n < 0 ? 'Late' : n === 0 ? 'Today' : fmtDate(t.due_date)}
                           </span>
                           <Link to={`/tasks?task=${t.id}`} className="min-w-0 pt-0.5 font-medium leading-snug hover:text-primary">{t.title}</Link>

@@ -8,6 +8,7 @@ from app.api.serialize import to_dict
 from app.core.deps import SessionDep, Viewer
 from app.models import (
     ITEM_MODELS,
+    REVIEWABLE_MODELS,
     ActivityLog,
     Decision,
     Meeting,
@@ -77,7 +78,7 @@ async def overview(workspace_id: uuid.UUID, me: Viewer, session: SessionDep):
         .order_by(Task.due_date).limit(10)
     )).all()
     pending_by_meeting: dict[str, int] = {}
-    for model in ITEM_MODELS.values():
+    for model in REVIEWABLE_MODELS.values():
         rows = await session.execute(
             select(model.meeting_id, func.count()).join(Meeting, Meeting.id == model.meeting_id)
             .where(Meeting.workspace_id == workspace_id, model.review_status == "pending")
