@@ -46,3 +46,17 @@ async def test_bulk_undo_restores_the_ai_flag(client, session, ws):
     r = await client.post(f"/api/v1/workspaces/{wid}/items/bulk-review", json={"items": ref, "review_status": "pending"})
     assert r.status_code == 200, r.text
     assert await _needs_review(client, wid, item) is True
+
+
+async def test_pending_counts_skip_the_summary_nobody_can_review(client, session, ws):
+    from app.models.extraction import MeetingSummary
+
+    wid = ws["id"]
+    await _flagged_decision(client, session, wid)
+    mid = (await client.get(f"/api/v1/workspaces/{wid}/meetings")).json()[0]["id"]
+    session.add(MeetingSummary(meeting_id=uuid.UUID(mid), executive_summary="We agreed to drop the old flow."))
+    await session.commit()
+
+    assert (await client.get(f"/api/v1/workspaces/{wid}/meetings")).json()[0]["pending_review"] == 1
+    overview = (await client.get(f"/api/v1/workspaces/{wid}/overview")).json()
+    assert overview["needs_review"] == [{"meeting_id": mid, "pending": 1, "title": "Weekly product sync"}]

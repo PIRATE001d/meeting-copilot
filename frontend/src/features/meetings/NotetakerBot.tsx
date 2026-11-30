@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Bot, Check, CircleDot, DoorOpen, Link2, Loader2, LogOut, Rocket, Send, UserCheck, VideoOff } from 'lucide-react'
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/confirm'
 import { Button, Card, Field, Input, StatusPill } from '@/components/ui/core'
 import { api } from '@/lib/api'
 import { onError, useWorkspaces, useWs } from '@/lib/queries'
@@ -94,6 +95,7 @@ export function SendBotForm({ meeting }: { meeting: Meeting }) {
 /** Live status while the bot is working (or why it stopped). */
 export function BotStatusCard({ meeting }: { meeting: Meeting }) {
   const ws = useWs()
+  const [asking, setAsking] = useState(false)
   const qc = useQueryClient()
   const remove = useMutation({
     mutationFn: () => api(`/workspaces/${ws}/meetings/${meeting.id}/bot`, { method: 'DELETE' }),
@@ -125,11 +127,15 @@ export function BotStatusCard({ meeting }: { meeting: Meeting }) {
           </div>
         </div>
         {active && status !== 'leaving' && (
-          <Button variant="outline" onClick={() => confirm(`Remove ${name} from the call? What was recorded so far is still analyzed.`) && remove.mutate()} loading={remove.isPending}>
+          <Button variant="outline" onClick={() => setAsking(true)} loading={remove.isPending}>
             <DoorOpen /> Remove bot
           </Button>
         )}
       </div>
+      <ConfirmDialog open={asking} onOpenChange={setAsking} title={`Remove ${name} from the call?`}
+        description="It leaves Google Meet now. Everything recorded so far is kept and the report is generated from it."
+        confirmLabel="Remove from call" tone="default" loading={remove.isPending}
+        onConfirm={() => remove.mutate(undefined, { onSettled: () => setAsking(false) })} />
       {inCall && (
         <div className="mt-6 border-t pt-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

@@ -183,7 +183,7 @@
       "outline-grey": {
         "role": "neutral",
         "displayName": "Outline Grey",
-        "canonical": "#707975",
+        "canonical": "#646d69",
         "dark": "#7f8a85",
         "tonalRamp": [
           "oklch(15% 0.004 168)",
@@ -300,7 +300,7 @@
       },
       "speech": {
         "displayName": "Speech",
-        "purpose": "Words a person said; Newsreader italic, dir=auto."
+        "purpose": "Words a person said; italic for evidence quotes, upright for the full transcript; dir=auto."
       },
       "timecode": {
         "displayName": "Timecode",
@@ -387,7 +387,7 @@
       "refersTo": "button-outline",
       "description": "Secondary actions on a card or page header.",
       "html": "<button class=\"ds-btn-outline\">Export</button>",
-      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:600 14px 'Hanken Grotesk Variable',system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:background-color .2s,border-color .2s,transform .12s}.ds-btn-outline:hover{border-color:color-mix(in oklch,var(--outline,#707975) 60%,transparent);background:var(--secondary,#ecf6f1)}.ds-btn-outline:active{transform:translateY(1px)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#f2fcf6),0 0 0 4px var(--ring,#1f5d50)}"
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:600 14px 'Hanken Grotesk Variable',system-ui,sans-serif;box-shadow:0 1px 2px rgb(0 0 0/.05);cursor:pointer;transition:background-color .2s,border-color .2s,transform .12s}.ds-btn-outline:hover{border-color:color-mix(in oklch,var(--outline,#646d69) 60%,transparent);background:var(--secondary,#ecf6f1)}.ds-btn-outline:active{transform:translateY(1px)}.ds-btn-outline:focus-visible{outline:none;box-shadow:0 0 0 2px var(--background,#f2fcf6),0 0 0 4px var(--ring,#1f5d50)}"
     },
     {
       "name": "Ghost Reject Button",
@@ -403,7 +403,7 @@
       "refersTo": "input",
       "description": "All single-line fields.",
       "html": "<input class=\"ds-input\" placeholder=\"Paste a Google Meet link\">",
-      "css": ".ds-input{height:36px;width:280px;padding:6px 12px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:400 14px 'Hanken Grotesk Variable',system-ui,sans-serif;transition:border-color .2s,box-shadow .2s}.ds-input::placeholder{color:var(--muted-foreground,#47514d)}.ds-input:hover{border-color:color-mix(in oklch,var(--outline,#707975) 60%,transparent)}.ds-input:focus-visible{outline:none;border-color:var(--primary,#1f5d50);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#1f5d50) 20%,transparent)}"
+      "css": ".ds-input{height:36px;width:280px;padding:6px 12px;border:1px solid var(--border,#c9d3ce);border-radius:4px;background:var(--card,#fff);color:var(--foreground,#141d1a);font:400 14px 'Hanken Grotesk Variable',system-ui,sans-serif;transition:border-color .2s,box-shadow .2s}.ds-input::placeholder{color:var(--muted-foreground,#47514d)}.ds-input:hover{border-color:color-mix(in oklch,var(--outline,#646d69) 60%,transparent)}.ds-input:focus-visible{outline:none;border-color:var(--primary,#1f5d50);box-shadow:0 0 0 3px color-mix(in oklch,var(--primary,#1f5d50) 20%,transparent)}"
     },
     {
       "name": "Status Pill",
@@ -456,7 +456,7 @@
       },
       {
         "name": "The Red Means Live Rule",
-        "body": "Red appears only for live recording or a destructive action. Errors use Destructive Red at a 5–12% tint, never as a solid fill except on a destructive button.",
+        "body": "Red appears only for live recording or a destructive action. Errors use Destructive Red at a 5–12% tint, never as a solid fill except on a destructive button. Overdue work is Warning Ochre; blocked work is Outline Grey.",
         "section": "colors"
       },
       {

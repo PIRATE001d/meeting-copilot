@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "frontend/src/features/tasks/TasksPage.tsx"
+        ],
+        "createdAt": "2026-11-20T11:51:53.848Z",
+        "reason": "agent decided: the evidence-quote block's 2px marker-yellow left rule is the signature component sanctioned in DESIGN.md (Shapes, Evidence Quote)"
+      }
+    ]
+  }
+}

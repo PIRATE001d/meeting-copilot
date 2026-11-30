@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, AudioLines, CalendarDays, CheckCheck, Eye, EyeOff, Languages, Link2, Mail, Quote, Radio, ShieldCheck, SquareCheckBig, User } from 'lucide-react'
+import { ArrowRight, AudioLines, CalendarDays, CheckCheck, Eye, EyeOff, Languages, Link2, Mail, Quote, ShieldCheck, SquareCheckBig, User } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, Field, Input, NativeSelect } from '@/components/ui/core'
@@ -21,14 +21,11 @@ function Hero() {
         <div className="flex size-11 items-center justify-center rounded-lg bg-[#1f5d50] text-white ring-1 ring-white/15"><AudioLines className="size-5" /></div>
         <div>
           <div className="text-xl font-bold tracking-[-0.02em] text-white">Saidso</div>
-          <div className="eyebrow text-[#96d2c2]">Marked-up minutes</div>
+          <div className="text-xs font-medium text-[#96d2c2]">Talk. We take the notes.</div>
         </div>
       </div>
 
       <figure className="relative my-auto max-w-xl py-12">
-        <div className="eyebrow mb-6 inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[#e6f0eb]">
-          <Radio className="size-3.5 text-[#ff8a7a]" /> Transcript evidence
-        </div>
         <div className="flex items-center gap-3 text-sm text-[#b9cdc6]">
           <span className="timecode rounded-[3px] border border-[#96d2c2]/40 bg-[#96d2c2]/10 px-1.5 py-0.5 text-[#96d2c2]">00:23</span>
           <span className="font-semibold text-white">Ahmed</span>
@@ -39,13 +36,13 @@ function Hero() {
           <span className="mark mark-draw text-white [--mark:#8a7a1f] [--mark-strength:90%]">authentication API</span>
           {' '}by Friday?”
         </blockquote>
-        <p className="eyebrow mt-6 border-l-2 border-[#96d2c2]/40 pl-3 text-[#9fb6ae]">Extracted with an exact citation</p>
-        <figcaption className="mt-6 max-w-md rounded-xl border border-white/10 border-l-[3px] border-l-[#ffde64] bg-white/[0.06] p-4 shadow-2xl backdrop-blur">
+        <p className="mt-6 flex items-center gap-2 text-sm text-[#9fb6ae]"><ArrowRight className="size-4 rotate-90 text-[#96d2c2]" />Extracted with an exact citation</p>
+        <figcaption className="mt-4 max-w-md rounded-xl border border-white/15 bg-white/[0.06] p-4 shadow-2xl">
           <div className="flex items-start gap-3">
             <SquareCheckBig className="mt-0.5 size-5 shrink-0 text-[#ffde64]" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <span className="eyebrow text-[#ffde64]">Draft action item</span>
+                <span className="text-xs font-semibold text-[#ffde64]">Action item</span>
                 <span className="inline-flex items-center gap-1 rounded-md border border-[#89d7a0]/30 bg-[#89d7a0]/10 px-2 py-0.5 text-xs font-semibold text-[#89d7a0]"><CheckCheck className="size-3.5" /> Approved</span>
               </div>
               <div className="mt-1.5 text-[17px] font-semibold text-white">Handle the authentication API</div>
@@ -65,8 +62,8 @@ function Hero() {
           <li className="flex items-center gap-2"><ShieldCheck className="size-4 text-[#ffde64]" />Human review first</li>
           <li className="flex items-center gap-2"><Languages className="size-4 text-[#96d2c2]" />EN · FR · Darija</li>
         </ul>
-        <p className="speech mt-8 max-w-md text-[17px] italic leading-relaxed text-[#9fb6ae]">
-          “Every decision and task links back to the moment it was said, so you can check it before it reaches the board.”
+        <p className="mt-8 max-w-md text-[15px] leading-relaxed text-[#9fb6ae]">
+          Every decision and task links back to the moment it was said, so you can check it before it reaches the board.
         </p>
       </div>
     </div>
