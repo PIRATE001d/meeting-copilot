@@ -1,0 +1,110 @@
+name: saidso
+
+# Production stack for Dokploy (Docker Compose app, compose path ./docker-compose.dokploy.yml).
+# Differences from docker-compose.yml: no host ports (Dokploy's Traefik routes the domain to `web`
+# on port 80), no profiles, a real Postgres password, HTTPS cookies, and no test database.
+# Settings come from Dokploy's Environment tab, which Dokploy writes to .env next to this file.
+# Required there: APP_URL, POSTGRES_PASSWORD, JWT_SECRET, plus the provider keys from .env.example.
+# The bot image runs Google Chrome, which ships for x86-64 Linux only: the server must be amd64.
+
+x-backend-env: &backend-env
+  env_file:
+    - path: .env
+      required: false
+  environment: &backend-vars
+    DATABASE_URL: postgresql+asyncpg://copilot:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/copilot
+    REDIS_URL: redis://redis:6379/0
+    API_INTERNAL_URL: http://api:8010
+    FRONTEND_ORIGIN: ${APP_URL:?set APP_URL, e.g. https://saidso.example.com}
+    COOKIE_SECURE: "true"
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+    STORAGE_DIR: ./data/recordings
+
+x-backend: &backend
+  <<: *backend-env
+  build:
+    context: ./backend
+    target: app
+  restart: unless-stopped
+  volumes:
+    - recordings:/app/backend/data
+    - models:/app/backend/.models
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_started }
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: copilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: copilot
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U copilot"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+
+  api:
+    <<: *backend
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8010 --proxy-headers --forwarded-allow-ips='*'"
+    expose:
+      - "8010"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health')"]
+      interval: 5s
+      retries: 20
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: arq app.workers.main.WorkerSettings
+    depends_on:
+      api: { condition: service_healthy }  # api applies the migrations first
+
+  bot:
+    <<: *backend
+    build:
+      context: ./backend
+      target: bot
+    platform: linux/amd64
+    # Google Meet refuses headless Chrome, so Chrome runs as a normal window on a virtual display.
+    command: sh -c "rm -f /tmp/.X99-lock; Xvfb :99 -screen 0 1280x800x24 -nolisten tcp & exec arq app.workers.bot.BotWorkerSettings"
+    shm_size: 1gb  # Chrome crashes on Docker's default 64 MB /dev/shm
+    environment:
+      <<: *backend-vars
+      BOT_HEADLESS: "false"
+      DISPLAY: ":99"
+      BOT_GUEST: ${BOT_GUEST:-false}
+      BOT_MAX_CONCURRENT: ${BOT_MAX_CONCURRENT:-3}
+      BOT_PROFILE_DIR: /app/bot-account/profile
+      BOT_AUTH_STATE: /app/bot-account/session.json
+    volumes:
+      - recordings:/app/backend/data
+      - bot-account:/app/bot-account
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    expose:
+      - "80"  # Dokploy → Domains: service `web`, container port 80, HTTPS on
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
+  recordings:
+  models:
+  bot-account:
