@@ -30,6 +30,7 @@ CHROME_ARGS = [
     "--disable-default-apps",
     "--disable-sync",
     "--no-first-run",
+    "--lang=en-US",  # the join step matches Meet's English button labels
 ]
 VIEWPORT = {"width": 1280, "height": 800}
 
@@ -156,7 +157,7 @@ class BrowserPool:
         browser = await self._get_browser()
         return await browser.new_context(
             storage_state=str(session) if session else None, viewport=VIEWPORT,
-            permissions=["microphone", "camera"],
+            permissions=["microphone", "camera"], locale="en-US",
         )
 
     async def close(self) -> None:

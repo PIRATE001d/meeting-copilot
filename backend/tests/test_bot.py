@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from app.bot.captions import CaptionTracker, speaker_for_segment
-from app.bot.meet_bot import normalize_meet_url
+from app.bot.meet_bot import in_english, normalize_meet_url
 from app.pipeline.process import ensure_participants, label_from_captions
 from app.workers import queue
 
@@ -15,6 +15,11 @@ def test_meet_url_validation():
     for bad in ("https://evil.com/abc-defg-hij", "https://meet.google.com/lookup/xyz", "zoom.us/j/123"):
         with pytest.raises(ValueError):
             normalize_meet_url(bad)
+
+
+def test_meet_link_opens_in_english_whatever_the_link_asked_for():
+    assert in_english("https://meet.google.com/abc-defg-hij?authuser=1&hl=fr") == \
+        "https://meet.google.com/abc-defg-hij?authuser=1&hl=en"
 
 
 def test_caption_tracker_grows_blocks_and_splits_speakers():

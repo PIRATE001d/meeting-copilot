@@ -17,6 +17,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import websockets
 
@@ -53,6 +54,14 @@ def normalize_meet_url(url: str) -> str:
     if not m:
         raise ValueError("Paste a Google Meet link like https://meet.google.com/abc-defg-hij")
     return f"https://meet.google.com/{m.group(1).lower()}{m.group(2) or ''}"
+
+
+def in_english(url: str) -> str:
+    """The link with hl=en: a signed-in account's language setting overrides the browser's,
+    and the join step matches Meet's English labels."""
+    parts = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(parts.query) if k != "hl"] + [("hl", "en")]
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 async def _click_if_visible(page, pattern: str, timeout: int = 1500) -> bool:
@@ -176,7 +185,7 @@ async def _debug_shot(page, meeting_id) -> None:
 async def _join(page, url: str, bot_name: str, signed_in: bool, set_status: StatusFn, should_stop: StopFn) -> None:
     s = get_settings()
     await set_status("joining", None)
-    await page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+    await page.goto(in_english(url), wait_until="domcontentloaded", timeout=60_000)
     await page.wait_for_timeout(4000)
 
     for pattern in (r"^got it$", r"^dismiss$", r"continue without microphone and camera"):
@@ -220,8 +229,16 @@ async def _join(page, url: str, bot_name: str, signed_in: bool, set_status: Stat
         asked = True
     elif await _click_if_visible(page, r"^(join|switch here|join here too)$", 3000):
         pass
+    elif urlsplit(page.url).hostname == "accounts.google.com":
+        if signed_in:
+            raise BotError("Google sent the notetaker to its sign-in page: its sign-in has expired. An admin "
+                           "connects it again in Settings → System check, then send the bot again.")
+        raise BotError("This meeting only lets in people signed in to Google. Sign the notetaker into its own "
+                       "Google account: set BOT_GUEST=false and run `make bot-signin`.")
     else:
-        raise BotError("Couldn't find the Join button. Google may have changed the Meet page, or the link needs sign-in.")
+        labels = await page.get_by_role("button").all_inner_texts()
+        log.info("no join button at %s; buttons on the page: %s", page.url, [t.strip() for t in labels if t.strip()])
+        raise BotError("Couldn't find the Join button. Google may have changed the Meet page.")
 
     if asked:
         await set_status("waiting_admission", None)
