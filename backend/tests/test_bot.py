@@ -3,7 +3,7 @@ import uuid
 import pytest
 
 from app.bot.captions import CaptionTracker, speaker_for_segment
-from app.bot.meet_bot import in_english, normalize_meet_url
+from app.bot.meet_bot import in_english, normalize_meet_url, pick_join_button
 from app.pipeline.process import ensure_participants, label_from_captions
 from app.workers import queue
 
@@ -20,6 +20,17 @@ def test_meet_url_validation():
 def test_meet_link_opens_in_english_whatever_the_link_asked_for():
     assert in_english("https://meet.google.com/abc-defg-hij?authuser=1&hl=fr") == \
         "https://meet.google.com/abc-defg-hij?authuser=1&hl=en"
+
+
+@pytest.mark.parametrize("labels, expected", [
+    (["Other ways to join", "Join now", "Ask to join"], ("Join now", False)),
+    (["Turn off microphone", "Other ways to join", "Ask to join"], ("Ask to join", True)),
+    (["Join meeting"], ("Join meeting", False)),
+    (["Switch here"], ("Switch here", False)),
+    (["Other ways to join", "Join and use a phone for audio", "Use Companion mode"], None),
+])
+def test_join_button_is_picked_by_meaning_not_exact_label(labels, expected):
+    assert pick_join_button(labels) == expected
 
 
 def test_caption_tracker_grows_blocks_and_splits_speakers():

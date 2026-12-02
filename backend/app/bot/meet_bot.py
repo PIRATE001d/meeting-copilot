@@ -182,63 +182,124 @@ async def _debug_shot(page, meeting_id) -> None:
         pass
 
 
+JOIN_WAIT_S = 45
+NOT_JOIN = re.compile(r"other ways|phone|companion|present|cast|details", re.I)
+VISIBLE_BUTTONS_JS = """() => [...document.querySelectorAll('button, [role=button]')]
+    .filter(e => e.getClientRects().length && !e.disabled && e.getAttribute('aria-disabled') !== 'true')
+    .map(e => (e.getAttribute('aria-label') || e.innerText || '').replace(/\\s+/g, ' ').trim())
+    .filter(Boolean)"""
+
+
+def pick_join_button(labels: list[str]) -> tuple[str, bool] | None:
+    """The button that gets the bot into the call, and whether it only asks the host to let it in.
+    Meet's wording moves around ("Join now", "Join", "Ask to join", "Switch here"), so it matches
+    by meaning rather than one exact label."""
+    options = [label for label in labels if re.search(r"\bjoin\b|switch here", label, re.I)
+               and not NOT_JOIN.search(label)]
+    for label in options:
+        if re.search(r"join now", label, re.I):
+            return label, False
+    for label in options:
+        if re.search(r"ask to join", label, re.I):
+            return label, True
+    return (options[0], False) if options else None
+
+
+async def _click_now(page, pattern: str) -> None:
+    loc = page.get_by_role("button", name=re.compile(pattern, re.I)).first
+    try:
+        if await loc.is_visible():
+            await loc.click(timeout=2000)
+    except Exception:
+        pass
+
+
+def _blocked(s, signed_in: bool) -> BotError:
+    if s.bot_headless:
+        return BotError("Google blocked the bot because Chrome is running headless (“You can't join this "
+                        "video call”). Set BOT_HEADLESS=false; in Docker the bot runs Chrome on a virtual display.")
+    if signed_in:
+        return BotError("Google wouldn't let the notetaker account into this call (“You can't join this "
+                        "video call”). Check the link, and that the meeting allows people from outside "
+                        "its organization.")
+    return BotError("Google wouldn't let the bot in as an anonymous guest (“You can't join this video "
+                    "call”). Sign the notetaker into its own Google account: set BOT_GUEST=false and run "
+                    "`make bot-signin`.")
+
+
+async def _press_join(page, bot_name: str, signed_in: bool) -> bool:
+    """Waits for Meet's pre-join screen, then joins with camera and mic off. Returns True when the
+    bot only asked to join and waits for the host. Meet can take a while to draw this screen on a
+    small server, so every check runs again until a join button shows up."""
+    s = get_settings()
+    labels: list[str] = []
+    deadline = time.monotonic() + JOIN_WAIT_S
+    while time.monotonic() < deadline:
+        if urlsplit(page.url).hostname == "accounts.google.com":
+            if signed_in:
+                raise BotError("Google sent the notetaker to its sign-in page: its sign-in has expired. An admin "
+                               "connects it again in Settings → System check, then send the bot again.")
+            raise BotError("This meeting only lets in people signed in to Google. Sign the notetaker into its "
+                           "own Google account: set BOT_GUEST=false and run `make bot-signin`.")
+        if await _text_visible(page, r"check your meeting code|invalid video call name|this meeting code"):
+            raise BotError("This Meet link doesn't exist. Check the meeting code.")
+        if await _text_visible(page, r"you can't join this video call|you can’t join this video call"):
+            raise _blocked(s, signed_in)
+
+        for pattern in (r"^got it$", r"^dismiss$", r"^close$", r"continue without microphone and camera"):
+            await _click_now(page, pattern)
+
+        name_box = page.get_by_role("textbox", name=re.compile(r"your name|what's your name|name", re.I)).first
+        try:
+            if await name_box.is_visible():
+                if signed_in:
+                    # A signed-in account never gets the name box: Google signed the session out.
+                    raise BotError("The notetaker's Google sign-in has expired. An admin connects it "
+                                   "again in Settings → System check, then send the bot again.")
+                if not await name_box.input_value():
+                    await name_box.fill(bot_name)
+        except BotError:
+            raise
+        except Exception:
+            pass
+
+        try:
+            labels = await page.evaluate(VISIBLE_BUTTONS_JS)
+        except Exception:  # the page is navigating
+            labels = []
+        choice = pick_join_button(labels)
+        if choice:
+            # Camera and mic off before joining; the bot never speaks or shows video.
+            await _click_now(page, r"turn off microphone")
+            await _click_now(page, r"turn off camera")
+            label, asked = choice
+            try:
+                await page.get_by_role("button", name=label, exact=True).first.click(timeout=5000)
+                return asked
+            except Exception:
+                log.info("could not click %r yet", label)
+        await page.wait_for_timeout(1000)
+
+    heading = ""
+    try:
+        heading = (await page.evaluate(
+            "() => (document.querySelector('h1, h2, [role=heading]')?.innerText || document.title || '').trim()"
+        ))[:120]
+    except Exception:
+        pass
+    log.info("no join button at %s; heading %r; buttons %s", page.url, heading, labels)
+    seen = f"The page said “{heading}”" if heading else "The page had no heading"
+    buttons = ", ".join(labels[:10]) or "none"
+    raise BotError(f"Couldn't find the Join button after {JOIN_WAIT_S} s. {seen}; its buttons: {buttons}.")
+
+
 async def _join(page, url: str, bot_name: str, signed_in: bool, set_status: StatusFn, should_stop: StopFn) -> None:
     s = get_settings()
     await set_status("joining", None)
     await page.goto(in_english(url), wait_until="domcontentloaded", timeout=60_000)
     await page.wait_for_timeout(4000)
 
-    for pattern in (r"^got it$", r"^dismiss$", r"continue without microphone and camera"):
-        await _click_if_visible(page, pattern, 800)
-
-    if await _text_visible(page, r"check your meeting code|invalid video call name|this meeting code"):
-        raise BotError("This Meet link doesn't exist. Check the meeting code.")
-    if await _text_visible(page, r"you can't join this video call|you can’t join this video call"):
-        if s.bot_headless:
-            raise BotError("Google blocked the bot because Chrome is running headless (“You can't join this "
-                           "video call”). Set BOT_HEADLESS=false; in Docker the bot runs Chrome on a virtual display.")
-        if signed_in:
-            raise BotError("Google wouldn't let the notetaker account into this call (“You can't join this "
-                           "video call”). Check the link, and that the meeting allows people from outside "
-                           "its organization.")
-        raise BotError("Google wouldn't let the bot in as an anonymous guest (“You can't join this video "
-                       "call”). Sign the notetaker into its own Google account: set BOT_GUEST=false and run "
-                       "`make bot-signin`.")
-
-    name_box = page.get_by_role("textbox", name=re.compile(r"your name|what's your name|name", re.I)).first
-    try:
-        if await name_box.is_visible():
-            if signed_in:
-                # A signed-in account never gets the name box: Google signed the session out.
-                raise BotError("The notetaker's Google sign-in has expired. An admin connects it "
-                               "again in Settings → System check, then send the bot again.")
-            await name_box.fill(bot_name)
-    except BotError:
-        raise
-    except Exception:
-        pass
-
-    # Camera and mic off before joining; the bot never speaks or shows video.
-    await _click_if_visible(page, r"turn off microphone", 1500)
-    await _click_if_visible(page, r"turn off camera", 1500)
-
-    asked = False
-    if await _click_if_visible(page, r"^join now$", 8000):
-        pass
-    elif await _click_if_visible(page, r"^ask to join$", 4000):
-        asked = True
-    elif await _click_if_visible(page, r"^(join|switch here|join here too)$", 3000):
-        pass
-    elif urlsplit(page.url).hostname == "accounts.google.com":
-        if signed_in:
-            raise BotError("Google sent the notetaker to its sign-in page: its sign-in has expired. An admin "
-                           "connects it again in Settings → System check, then send the bot again.")
-        raise BotError("This meeting only lets in people signed in to Google. Sign the notetaker into its own "
-                       "Google account: set BOT_GUEST=false and run `make bot-signin`.")
-    else:
-        labels = await page.get_by_role("button").all_inner_texts()
-        log.info("no join button at %s; buttons on the page: %s", page.url, [t.strip() for t in labels if t.strip()])
-        raise BotError("Couldn't find the Join button. Google may have changed the Meet page.")
+    asked = await _press_join(page, bot_name, signed_in)
 
     if asked:
         await set_status("waiting_admission", None)
