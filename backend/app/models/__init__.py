@@ -33,9 +33,11 @@ ITEM_MODELS = {
     "question": Question,
     "task": Task,
 }
+# What a reviewer can approve or reject; the summary has no review controls, so it never counts as pending.
+REVIEWABLE_MODELS = {k: v for k, v in ITEM_MODELS.items() if k != "summary"}
 
 __all__ = [
-    "BOT_ACTIVE", "ITEM_MODELS", "ROLES", "ROLE_RANK", "ActivityLog", "Decision", "Evidence", "ExtractionRun",
+    "BOT_ACTIVE", "ITEM_MODELS", "REVIEWABLE_MODELS", "ROLES", "ROLE_RANK", "ActivityLog", "Decision", "Evidence", "ExtractionRun",
     "Feature", "Idea", "Issue", "KeyPoint", "Meeting", "MeetingParticipant", "MeetingSummary",
     "Project", "Question", "Recording", "RefreshToken", "Speaker", "Task", "TaskComment",
     "TranscriptSegment", "User", "Workspace", "WorkspaceMember",

@@ -60,7 +60,7 @@
         <li>Executive summary, key points, <b>decisions</b> (final vs provisional)</li>
         <li><b>Features & requirements</b> grouped by module, with status</li>
         <li>Problems, blockers, open questions & follow-ups</li>
-        <li>A 14-section report, exportable to Markdown</li>
+        <li>A report organised as minutes, exportable to Markdown</li>
       </ul>
     </td>
   </tr>
@@ -219,7 +219,7 @@ The interface is built around one job: checking what the AI extracted against wh
 - **Evidence is highlighted, like marked-up minutes.** Quotes carry a highlighter stroke and a clickable timecode that plays that moment. It's the one loud element on the page; everything else stays quiet.
 - **Spruce green for work, red only for live.** Actions, focus and timecodes use spruce (`#1f5d50` light, `#96d2c2` dark) on a pale mint paper background; red is kept for recording and destructive actions. Light and dark themes share the same tokens (`frontend/src/index.css`), including `outline`, `topbar` and `mark-foreground`.
 - **Flat and tight.** Hairline borders, almost no shadows, small corner radii (3–8 px), and a translucent top bar over the content panel.
-- **Review comes first.** The overview opens on the reports waiting for review, the sidebar shows the pending count, and a sticky bar on each report approves every unflagged item in one click. Empty report sections fold into the contents list instead of filling the page.
+- **Review comes first.** A meeting with anything pending opens on its Review tab: only the pending items, flagged first, with `j`/`k` to move and `a`/`r` to approve or reject, plus one click to approve everything unflagged. The report is the read view of the same items, and empty sections are left out.
 - **Mixed scripts.** Quotes in Arabic script, Latin Darija and French sit side by side; speaker labels in the live view appear only once a second speaker is detected.
 - **Works on a phone.** The sidebar becomes a slide-out menu below 1024 px, tables scroll inside their card, and nothing scrolls sideways at 375 px. Keyboard focus is always visible and reduced-motion is respected.
 

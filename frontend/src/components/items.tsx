@@ -9,24 +9,26 @@ const STAGE_LABEL: Record<string, string> = {
   speakers: 'Matching speakers', extract: 'Analyzing with AI', done: 'Done', failed: 'Failed',
 }
 
-export function MeetingStatusBadge({ status, stage }: { status: Meeting['status']; stage?: string | null }) {
+/** Draft → Processing → n to review → Reviewed. Pass `pending` wherever the count is known. */
+export function MeetingStatusBadge({ status, stage, pending }: { status: Meeting['status']; stage?: string | null; pending?: number }) {
   if (status === 'processing')
     return <StatusPill tone="primary" pulse>{STAGE_LABEL[stage ?? 'queued'] ?? 'Processing'}</StatusPill>
   if (status === 'recording') return <StatusPill tone="live" pulse>Live</StatusPill>
-  if (status === 'ready') return <StatusPill tone="success">Ready</StatusPill>
+  if (status === 'ready' && pending) return <StatusPill tone="review">{pending} to review</StatusPill>
+  if (status === 'ready') return <StatusPill tone="success">{pending === 0 ? 'Reviewed' : 'Ready'}</StatusPill>
   if (status === 'failed') return <StatusPill tone="danger">Failed</StatusPill>
   return <StatusPill>Draft</StatusPill>
 }
 
 export const stageLabel = (s?: string | null) => STAGE_LABEL[s ?? 'queued'] ?? s ?? ''
 
+/** Shown only when the AI is unsure, so a confidence number means "look closer" rather than decoration. */
 export function ConfidenceBadge({ value }: { value: number | null }) {
-  if (value == null) return null
+  if (value == null || value >= 0.85) return null
   const pct = Math.round(value * 100)
-  const variant = value >= 0.85 ? 'success' : value >= 0.6 ? 'secondary' : 'warning'
   return (
-    <Tooltip content="How explicitly the transcript supports this item">
-      <Badge variant={variant}>{pct}%</Badge>
+    <Tooltip content="How explicitly the transcript supports this item. Below 85% is worth a second look.">
+      <Badge variant={value >= 0.6 ? 'secondary' : 'warning'} aria-label={`${pct}% confidence`}>{pct}% sure</Badge>
     </Tooltip>
   )
 }
@@ -77,17 +79,18 @@ export function EvidenceList({ evidence, onJump, compact }: { evidence: Evidence
   )
 }
 
-export function ReviewButtons({ status, onSet, busy }: { status: ReviewStatus; onSet: (s: 'approved' | 'rejected' | 'pending') => void; busy?: boolean }) {
+export function ReviewButtons({ status, onSet, busy, title }: { status: ReviewStatus; onSet: (s: 'approved' | 'rejected' | 'pending') => void; busy?: boolean; title?: string }) {
   if (status === 'approved' || status === 'edited' || status === 'rejected')
     return (
-      <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSet('pending')}>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSet('pending')} aria-label={title ? `Undo review of ${title}` : undefined}>
         <RotateCcw /> Undo review
       </Button>
     )
   return (
     <div className="flex gap-1">
-      <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={() => onSet('rejected')}><X /> Reject</Button>
-      <Button size="sm" disabled={busy} onClick={() => onSet('approved')}><Check /> Approve</Button>
+      <Button size="sm" variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={busy} onClick={() => onSet('rejected')}
+        aria-label={title ? `Reject ${title}` : undefined}><X /> Reject</Button>
+      <Button size="sm" disabled={busy} onClick={() => onSet('approved')} aria-label={title ? `Approve ${title}` : undefined}><Check /> Approve</Button>
     </div>
   )
 }

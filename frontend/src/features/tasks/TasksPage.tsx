@@ -17,7 +17,7 @@ import { STATUSES, TaskDrawer } from './TaskDrawer'
 type View = 'board' | 'list' | 'calendar'
 
 const STATUS_DOT: Record<string, string> = {
-  todo: 'bg-muted-foreground/50', in_progress: 'bg-primary', in_review: 'bg-[#7a4b8c] dark:bg-[#c39ad4]', blocked: 'bg-destructive', done: 'bg-success',
+  todo: 'bg-muted-foreground/50', in_progress: 'bg-primary', in_review: 'bg-[#7a4b8c] dark:bg-[#c39ad4]', blocked: 'bg-outline', done: 'bg-success',
 }
 
 export function TasksPage() {
@@ -44,7 +44,7 @@ export function TasksPage() {
   const byId = Object.fromEntries((members.data ?? []).map((m) => [m.id, m]))
 
   return (
-    <Page wide title="Tasks" eyebrow="Action items · Every task tied to what was said" description="Tasks approved from meetings, plus the ones you add yourself."
+    <Page wide title="Tasks" description="Tasks approved from meetings, plus the ones you add yourself."
       actions={<Button onClick={() => setCreating(true)}><Plus /> New task</Button>}>
       {tasks.data && tasks.data.length > 0 && <Stats tasks={tasks.data} />}
       <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-2.5 shadow-sm">
@@ -102,25 +102,19 @@ function Stats({ tasks }: { tasks: Task[] }) {
   const blocked = tasks.filter((t) => t.status === 'blocked').length
   const fromMeetings = tasks.filter((t) => t.source === 'ai').length
   const done = tasks.length - open.length
-  const tiles: { label: string; value: React.ReactNode; note: string; tone?: 'mark' | 'danger' }[] = [
-    { label: 'Open tasks', value: open.length, note: `${tasks.length} in total` },
-    { label: 'Overdue', value: overdue, note: overdue ? 'Past their due date' : 'Nothing late', tone: overdue ? 'mark' : undefined },
-    { label: 'Blocked', value: blocked, note: blocked ? 'Need unblocking' : 'Nothing blocked', tone: blocked ? 'danger' : undefined },
-    { label: 'From meetings', value: fromMeetings, note: 'Linked to a quote' },
-    { label: 'Done', value: tasks.length ? `${Math.round((done / tasks.length) * 100)}%` : '0%', note: `${done} completed` },
+  const parts: { n: number; label: string; tone?: string }[] = [
+    { n: open.length, label: 'open' },
+    { n: overdue, label: 'past due', tone: overdue ? 'text-warning' : undefined },
+    { n: blocked, label: 'blocked' },
+    { n: fromMeetings, label: 'from meetings' },
+    { n: done, label: 'done' },
   ]
   return (
-    <div className="mb-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-      {tiles.map((t) => (
-        <div key={t.label} className={cn('rounded-xl border bg-card px-4 py-3 shadow-sm', t.tone === 'mark' && 'border-transparent bg-mark dark:bg-mark/20', t.tone === 'danger' && 'border-destructive/30 bg-destructive/[0.06]')}>
-          <div className={cn('eyebrow', t.tone === 'mark' ? 'text-mark-foreground' : t.tone === 'danger' ? 'text-destructive' : 'text-muted-foreground')}>{t.label}</div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className={cn('text-[28px] font-bold tabular-nums tracking-[-0.02em]', t.tone === 'mark' && 'text-mark-foreground', t.tone === 'danger' && 'text-destructive')}>{t.value}</span>
-            <span className={cn('truncate text-xs', t.tone === 'mark' ? 'font-semibold text-mark-foreground' : 'text-muted-foreground')}>{t.note}</span>
-          </div>
-        </div>
+    <p className="mb-5 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground" aria-label="Task summary">
+      {parts.map((p) => (
+        <span key={p.label}><span className={cn('text-[17px] font-bold tabular-nums text-foreground', p.tone)}>{p.n}</span> {p.label}</span>
       ))}
-    </div>
+    </p>
   )
 }
 
@@ -131,14 +125,13 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} onClick={onOpen}
       style={transform ? { transform: `translate(${transform.x}px, ${transform.y}px)` } : undefined}
-      className={cn('cursor-grab rounded-lg border border-l-[3px] bg-card p-3 shadow-sm transition-[border-color,box-shadow] hover:border-outline/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
-        t.priority === 'critical' ? 'border-l-destructive' : t.priority === 'high' ? 'border-l-[#c9a400] dark:border-l-mark' : 'border-l-primary/40',
+      className={cn('cursor-grab rounded-lg border bg-card p-3 shadow-sm transition-[border-color,box-shadow] hover:border-outline/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
         isDragging && 'z-10 rotate-1 shadow-[0_16px_32px_-12px_rgb(8_20_16/0.4)]')}>
       <div className="mb-1.5 flex items-center gap-1.5">
         <PriorityBadge priority={t.priority} source={t.priority_source} />
         {t.source === 'ai' && <span className="ml-auto flex items-center gap-1 text-[11px] font-semibold text-primary"><Sparkles className="size-3" />From a meeting</span>}
       </div>
-      <p className="text-[15px] font-semibold leading-snug">{t.title}</p>
+      <p dir="auto" className="text-[15px] font-semibold leading-snug">{t.title}</p>
       {quote && (
         <div className="mt-2 rounded-md border-l-2 border-mark bg-secondary px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-primary">
@@ -151,7 +144,7 @@ function TaskCard({ t, member, onOpen }: { t: Task; member?: Member; onOpen: () 
       <div className="mt-2.5 flex items-center gap-2 border-t pt-2.5">
         {member ? <span className="flex min-w-0 items-center gap-1.5 text-xs font-medium"><Avatar name={member.display_name} />{member.display_name}</span> : <span className="text-xs text-muted-foreground">No owner</span>}
         {!!t.comment_count && <span className="flex items-center gap-0.5 text-[11px] text-muted-foreground"><MessageSquare className="size-3" />{t.comment_count}</span>}
-        {t.due_date && <span className={cn('ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums', overdue ? 'text-destructive' : 'text-muted-foreground')}><CalendarDays className="size-3.5" />{overdue ? 'Late · ' : ''}{fmtDate(t.due_date)}</span>}
+        {t.due_date && <span className={cn('ml-auto flex shrink-0 items-center gap-1 text-xs font-semibold tabular-nums', overdue ? 'text-warning' : 'text-muted-foreground')}><CalendarDays className="size-3.5" />{overdue ? 'Late · ' : ''}{fmtDate(t.due_date)}</span>}
       </div>
     </div>
   )

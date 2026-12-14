@@ -1,6 +1,6 @@
 import type RFB from '@novnc/novnc'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck } from 'lucide-react'
+import { ArrowLeft, CircleCheck } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Page } from '@/app/layout'
@@ -67,43 +67,64 @@ export function ConnectBotPage() {
   }
 
   return (
-    <Page title="Connect the notetaker" description="Sign the bot into its own Google account so it can join meetings as that account.">
-      <div className="max-w-5xl space-y-4">
-        {startError != null && <ErrorBox error={startError} />}
-        {status.error && <ErrorBox error={status.error} />}
+    <Page title="Connect the notetaker" description="Sign the bot into its own Google account so it can join meetings under that name.">
+      <div className="grid max-w-6xl gap-8 lg:grid-cols-[minmax(0,1fr)_17rem]">
+        <div className="min-w-0 space-y-4">
+          {startError != null && <ErrorBox error={startError} />}
+          {status.error && <ErrorBox error={status.error} />}
 
-        {(!s || s.state === 'starting') && !startError && (
-          <p className="text-sm text-muted-foreground" aria-live="polite">Starting the bot's browser…</p>
-        )}
+          {(!s || s.state === 'starting') && !startError && (
+            <p className="text-sm text-muted-foreground" aria-live="polite">Starting the bot's browser…</p>
+          )}
 
-        {s?.state === 'open' && (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          {s?.state === 'open' && (
+            <>
               <p className="text-sm">
                 {s.mode === 'screen'
-                  ? "Sign in to the notetaker's Google account below, then click Done."
-                  : "A Chrome window opened on the computer running the bot. Sign in to the notetaker's Google account there, then click Done."}
+                  ? 'This is the bot’s own browser. Sign in below, then save.'
+                  : 'A Chrome window opened on the computer running the bot. Sign in there, then save.'}
               </p>
-              <Button onClick={done} loading={finishing}>Done</Button>
+              {s.mode === 'screen' && s.password && <BotScreen ws={ws} password={s.password} />}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button onClick={done} loading={finishing}>I’ve signed in, save it</Button>
+                <Link to="/settings" className="text-sm font-medium text-muted-foreground hover:text-foreground">Leave without saving</Link>
+              </div>
+            </>
+          )}
+
+          {s?.state === 'saved' && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-4 text-sm" role="status">
+              <CircleCheck className="size-4 text-success" aria-hidden />
+              <span>Connected. The bot now joins meetings as this Google account.</span>
+              <Link to="/settings" className="ml-auto inline-flex items-center gap-1 font-semibold text-primary hover:underline"><ArrowLeft className="size-4" />Back to Settings</Link>
             </div>
-            {s.mode === 'screen' && s.password && <BotScreen ws={ws} password={s.password} />}
-          </>
-        )}
+          )}
 
-        {s?.state === 'saved' && (
-          <div className="flex items-center gap-2 rounded-lg border p-4 text-sm">
-            <CircleCheck className="size-4 text-success" aria-hidden />
-            <span>Connected. The bot now joins meetings as this Google account.</span>
-            <Link to="/settings" className="ml-auto font-semibold underline">Back to Settings</Link>
-          </div>
-        )}
+          {s?.state === 'failed' && (
+            <div className="space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm" role="alert">
+              <p className="text-destructive">{s.error ?? 'The sign-in didn’t finish.'}</p>
+              <Button variant="outline" onClick={start}>Try again</Button>
+            </div>
+          )}
+        </div>
 
-        {s?.state === 'failed' && (
-          <div className="space-y-3 rounded-lg border p-4 text-sm">
-            <p className="text-destructive">{s.error ?? 'The sign-in didn’t finish.'}</p>
-            <Button variant="outline" onClick={start}>Try again</Button>
-          </div>
-        )}
+        <aside className="h-fit space-y-5 text-sm">
+          <ol className="space-y-4">
+            {[
+              ['Use the notetaker’s account', 'Sign in with the Google account made for the bot, never your own. Meet shows its name to everyone in the call.'],
+              ['Finish Google’s checks', 'Approve any 2-step prompt Google sends while you’re in the window.'],
+              ['Save the sign-in', 'Only the browser’s signed-in session is kept, on the server running the bot. The password isn’t stored.'],
+            ].map(([t, d], i) => (
+              <li key={t} className="flex gap-3">
+                <span className="timecode flex size-6 shrink-0 items-center justify-center rounded-full border border-primary/40 text-xs text-primary">{i + 1}</span>
+                <span><span className="block font-semibold">{t}</span><span className="mt-0.5 block text-muted-foreground">{d}</span></span>
+              </li>
+            ))}
+          </ol>
+          <p className="border-t pt-4 text-muted-foreground">
+            The window closes by itself after 15 minutes. If you can’t use the screen here, run <code className="rounded-[3px] bg-muted px-1 font-mono text-xs">make bot-login</code> (or <code className="rounded-[3px] bg-muted px-1 font-mono text-xs">make bot-signin</code> with Docker) on the machine running the bot.
+          </p>
+        </aside>
       </div>
     </Page>
   )
@@ -139,7 +160,7 @@ function BotScreen({ ws, password }: { ws: string; password: string }) {
 
   return (
     <div className="space-y-2">
-      <div ref={el} className="aspect-[16/10] w-full overflow-hidden rounded-lg border bg-black" aria-label="The bot's browser" />
+      <div ref={el} className="aspect-[16/10] w-full overflow-hidden rounded-lg border bg-black" role="application" aria-label="The bot’s browser. Click inside to type into it." />
       {lost && <p className="text-[13px] text-muted-foreground">The screen disconnected. If you closed the bot's browser, the sign-in is being saved.</p>}
     </div>
   )
